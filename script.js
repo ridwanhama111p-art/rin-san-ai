@@ -1790,10 +1790,11 @@ function renderProfile() {
         body.appendChild(habits);
     }
 
-    // v2.7: tombol Rin 3D di bawah Kebiasaan (paling bawah profil).
+    // v2.7: tombol panggung di bawah Kebiasaan (paling bawah profil).
+    // v2.30: label jadi "Rin L2D" (model Live2D Hiyori).
     let btn3d = document.createElement("button");
     btn3d.className = "profile-3d-btn";
-    btn3d.innerHTML = icon("video") + " Rin 3D";
+    btn3d.innerHTML = icon("video") + " Rin L2D";
     btn3d.onclick = openStage3D;
     body.appendChild(btn3d);
 }
@@ -2918,76 +2919,107 @@ on("fileInput", "change", async function () {
 });
 
 /* =================================================================
-   18. Rin 3D (v2.5) — model VRM setengah badan di panggung 3D
+   18. Rin L2D (v2.30) — model Live2D Hiyori di panggung
    ================================================================
-   Library (three.js + @pixiv/three-vrm) dimuat malas dari CDN hanya
-   saat panggung pertama dibuka, jadi chat biasa tidak melambat.
-   Model: rin-3d.vrm (v2.18: Luna Luna, diwarnai jadi Rin — rambut ungu #403040, mata crimson-pink, kuping kucing ungu, dress maid).
-   Gerak: napas idle, kedip, ekspresi ikut mood, bibir ikut suara TTS.
-   v2.10: gerak bebas — aksi idle acak (menoleh, melambai, dsb.).
-   Render hanya jalan saat panggung terbuka (hemat baterai). */
+   Menggantikan viewer 3D lama. Model sample resmi Live2D "Hiyori
+   Momose" dimuat malas dari CDN hanya saat panggung pertama dibuka,
+   jadi chat biasa tidak melambat. File model (.moc3, .model3.json,
+   tekstur) dan Cubism Core TIDAK PERNAH masuk repo — lisensi
+   Live2D melarang redistribusi; semuanya dimuat lewat CDN saat
+   runtime. Hiyori tidak boleh diubah desainnya (tanpa recolor,
+   tanpa ganti nama) — model dipakai apa adanya. Tulisan copyright
+   Live2D wajib tampil di dalam panggung (index.html).
+   Runtime: PIXI.js 7 + pixi-live2d-display 0.4.0 (paket cubism4) +
+   Cubism Core dari CDN Live2D.
+   Mood 12 Rin dipetakan ke PARAMETER model (model ini tidak punya
+   file ekspresi .exp3.json): blush, senyum mata, bentuk mulut, alis.
+   Kedip, napas, dan fisika rambut jalan otomatis dari framework.
+   Motion Idle acak diputar otomatis oleh MotionManager; ketuk model
+   memainkan motion TapBody (m04). Lip-sync: simulasi seperti dulu
+   (bukan dari audio) — ParamMouthOpenY berubah acak tiap ~90 ms
+   selama Rin bersuara.
+   Override parameter (mood + lip-sync) dipasang di event
+   beforeModelUpdate — setelah motion/kedip/fisika, sebelum model
+   digambar — supaya tidak ditimpa motion. Render hanya jalan saat
+   panggung terbuka (hemat baterai). */
 
-const MOOD_EXPR = {
-    senang: "happy", kesal: "angry", santai: "relaxed", dingin: "neutral",
-    malu: "happy", ngambek: "angry", ngantuk: "relaxed", salting: "surprised",
-    bingung: "surprised", panik: "surprised", serius: "neutral", jahil: "happy"
+var L2D_MODEL_URL = "https://cdn.jsdelivr.net/gh/Live2D/CubismWebSamples@b1de66b0b1f1cb881d95fb6158622aeb6a2827bd/Samples/Resources/Hiyori/Hiyori.model3.json";
+var L2D_CORE_URL = "https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js";
+var L2D_PIXI_URL = "https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js";
+var L2D_LIVE2D_URL = "https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js";
+
+// v2.30: 12 mood Rin -> parameter Hiyori (nilai target; di-lerp pelan
+// di s3applyOverrides). ParamEyeLOpen/ROpen HANYA dipakai untuk
+// ngantuk — kalau dipasang tiap frame, kedip otomatis dari motion
+// ikut ketimpa.
+var MOOD_L2D_PARAMS = {
+    senang: { ParamEyeLSmile: 1, ParamEyeRSmile: 1, ParamMouthForm: 1, ParamBrowLY: 0.15, ParamBrowRY: 0.15 },
+    kesal: { ParamBrowLAngle: -0.8, ParamBrowRAngle: -0.8, ParamMouthForm: -0.6 },
+    santai: { ParamEyeLSmile: 0.25, ParamEyeRSmile: 0.25, ParamMouthForm: 0.3 },
+    dingin: { ParamBrowLY: 0.1, ParamBrowRY: 0.1 },
+    malu: { ParamCheek: 1, ParamEyeLSmile: 0.5, ParamEyeRSmile: 0.5, ParamBrowLAngle: 0.5, ParamBrowRAngle: 0.5, ParamMouthForm: -0.3 },
+    ngambek: { ParamMouthForm: -1, ParamBrowLAngle: -0.6, ParamBrowRAngle: -0.6, ParamCheek: 0.3 },
+    ngantuk: { ParamEyeLOpen: 0.35, ParamEyeROpen: 0.35, ParamBrowLY: -0.4, ParamBrowRY: -0.4 },
+    salting: { ParamCheek: 1, ParamBrowLAngle: 0.8, ParamBrowRAngle: 0.8, ParamEyeLSmile: 0.3, ParamEyeRSmile: 0.3, ParamMouthForm: 0.2 },
+    bingung: { ParamBrowLAngle: 0.6, ParamBrowRAngle: -0.2, ParamBrowLY: 0.2, ParamBrowRY: -0.1, ParamMouthForm: -0.2 },
+    panik: { ParamBrowLAngle: 1, ParamBrowRAngle: 1, ParamBrowLY: 0.3, ParamBrowRY: 0.3, ParamMouthForm: -0.4, ParamCheek: 0.2 },
+    serius: { ParamBrowLAngle: -0.4, ParamBrowRAngle: -0.4 },
+    jahil: { ParamEyeLSmile: 0.7, ParamEyeRSmile: 0.7, ParamMouthForm: 0.8, ParamBrowLAngle: -0.3, ParamBrowRAngle: -0.3 }
 };
-// v2.8.1: semua nama ekspresi yang dipakai, termasuk "Surprised" (huruf
-// besar) — grup Surprised di file VRM ber-preset "unknown" sehingga
-// three-vrm mendaftarkannya dengan nama grupnya, bukan "surprised".
-var S3_EXPRS = ["happy", "angry", "sad", "relaxed", "surprised", "neutral", "Surprised", "blink"]; // v2.8.8: "blink" ikut dikelola supaya mata merem saat blush bisa dibersihkan saat revert
-function moodToExpression(mood) {
-    return MOOD_EXPR[mood] || "neutral";
-}
-// v2.5.1: file VRM diekspor dalam pose T (lengan lurus ke samping).
-// Turunkan lengan ke pose santai. v2.5.2: 1.25 rad (~72°) supaya lengan
-// benar-benar di sisi badan, bukan A-pose lebar.
-function applyRestPose3D(vrm) {
-    if (!vrm || !vrm.humanoid) return;
-    let l = vrm.humanoid.getNormalizedBoneNode("leftUpperArm");
-    let r = vrm.humanoid.getNormalizedBoneNode("rightUpperArm");
-    if (l) l.rotation.z = 1.25;
-    if (r) r.rotation.z = -1.25;
-}
+// Semua parameter yang pernah dipakai mood/sentuhan — dipakai untuk
+// mengembalikan ke netral (0) saat mood tidak menyebutkannya.
+var MOOD_L2D_ALL_PARAMS = ["ParamCheek", "ParamEyeLSmile", "ParamEyeRSmile", "ParamEyeLOpen", "ParamEyeROpen", "ParamMouthForm", "ParamBrowLY", "ParamBrowRY", "ParamBrowLAngle", "ParamBrowRAngle"];
+// v2.30: ketuk model (hit area "Body" satu-satunya) — kalimat kaget
+// ala Rin + alis terangkat. Motion TapBody (m04) ikut dimainkan.
+var TOUCH_L2D_LINES = ["H-hei! Jangan sentuh sembarangan!", "A-apa yang kamu lakukan?!"];
+var TOUCH_L2D_PARAMS = { ParamBrowLAngle: 0.8, ParamBrowRAngle: 0.8, ParamBrowLY: 0.3, ParamBrowRY: 0.3, ParamMouthForm: -0.2 };
 
 var S3 = {
     open: false,
-    ready: false,      // three.js + three-vrm berhasil dimuat
+    ready: false,      // model Live2D berhasil dimuat
     loading: false,
-    loopError: false,  // v2.5.1: error animasi pertama kali, ditampilkan di status
-    vrm: null,
+    model: null,       // PIXI.live2d.Live2DModel (Hiyori)
+    app: null,         // PIXI.Application
     speaking: false,
-    renderer: null, scene: null, camera: null, clock: null, THREE: null,
-    raf: 0, nextBlink: 0, blinkUntil: 0, mouthUntil: 0,
-    dragX: null, dragRotY: 0,
-    tapX: null, tapY: null, tapT: 0,           // v2.8: ketuk (bukan seret)
-    touchUntil: 0, touchActive: false, touchKind: null, // v2.8: reaksi sentuhan
-    blush: 0, blushUntil: 0, blushMats: null,   // v2.8.2: pipi merah
-    gestName: null, gestT0: 0, gestDur: 0, gestNext: 0, gestParams: null, gestLast: null, // v2.10: gerak bebas
-    blend: null, // v2.14: pose yang sedang di-blend-out (cross-fade setelah batal)
-    drift: null, // v2.14: micro head drift {yaw,roll,pitch, target, next}
-    microPrev: null, // v2.14: kontribusi mikro frame sebelumnya (supaya tidak menumpuk)
-    hipsBaseY: null, // v2.10: tinggi dasar pinggul (untuk lompatan kecil)
-    entName: null, entT0: 0, entDur: 0, entParams: null, entLast: null, entArmed: false, // v2.11: animasi masuk panggung
-    baseRotY: Math.PI // v2.11.1: rotasi dasar menghadap kamera (hasil rotateVRM0; 0 = membelakangi kamera)
+    baseW: 0, baseH: 0, baseY: 0, // ukuran dasar model (untuk fit ke panggung)
+    moodTargets: null, // target parameter mood aktif
+    moodCur: null,     // nilai parameter saat ini (di-lerp menuju target)
+    mouthUntil: 0, mouthTarget: 0, mouthValue: 0,
+    touchUntil: 0, touchActive: false,
+    entArmed: false, entActive: false, entT0: 0, entDur: 0.9,
+    loopStarted: false, resizeBound: false
 };
 function s3el(id) { return (typeof document !== "undefined") ? document.getElementById(id) : null; }
 function s3status(text) {
     let el = s3el("stage3dStatus");
     if (el) el.textContent = text || "";
 }
+function s3now() {
+    try { return (typeof performance !== "undefined" && performance.now) ? performance.now() / 1000 : 0; } catch (e) { return 0; }
+}
+function s3easeInOut(p) {
+    p = Math.min(Math.max(p, 0), 1);
+    return p * p * (3 - 2 * p);
+}
+function s3clamp01(v) { return Math.min(Math.max(v, 0), 1); }
+// v2.30: nama fungsi dipertahankan (setSpeaking3D) supaya hook TTS
+// yang sudah ada (speakRin, playVoiceAudio) tidak perlu diubah.
 function setSpeaking3D(on) {
     S3.speaking = !!on;
-    if (!on) s3mouth("", 0);
+    if (!on) { S3.mouthTarget = 0; }
 }
-function s3expr(name, value) {
-    if (!S3.vrm || !S3.vrm.expressionManager) return;
-    try { S3.vrm.expressionManager.setValue(name, value); } catch (e) {}
+function s3setParam(id, value) {
+    try {
+        if (!S3.model || !S3.model.internalModel || !S3.model.internalModel.coreModel) return;
+        S3.model.internalModel.coreModel.setParameterValueById(id, value);
+    } catch (e) {}
 }
-function s3mouth(shape, value) {
-    ["aa", "ih", "ou", "ee", "oh"].forEach(function (s) {
-        s3expr(s, s === shape ? value : 0);
-    });
+function s3getParam(id) {
+    try {
+        if (!S3.model || !S3.model.internalModel || !S3.model.internalModel.coreModel) return 0;
+        let v = S3.model.internalModel.coreModel.getParameterValueById(id);
+        return (typeof v === "number" && !isNaN(v)) ? v : 0;
+    } catch (e) { return 0; }
 }
 function applyMood3D() {
     let chat = (typeof getActive === "function") ? getActive() : null;
@@ -2996,84 +3028,33 @@ function applyMood3D() {
     if (label) {
         try { label.textContent = "Suasana hati: " + faceInfo(mood).label; } catch (e) {}
     }
-    if (!S3.vrm) return;
-    S3_EXPRS.forEach(function (p) {
-        s3expr(p, p === moodToExpression(mood) ? 1 : 0);
-    });
+    S3.moodTargets = MOOD_L2D_PARAMS[mood] || {};
+    S3.moodCur = null; // lerp mulai dari nilai model saat ini
 }
 function openStage3D() {
     let stage = s3el("stage3d");
     if (!stage) return;
     stage.classList.add("show");
     S3.open = true;
-    S3.gestName = null; S3.gestParams = null;
-    S3.blend = null; S3.drift = null; S3.microPrev = null; // v2.14: mulai bersih
-    S3.gestNext = s3now() + 2.5 + Math.random() * 2; // v2.10: gerak pertama ~3 detik setelah panggung dibuka
-    resetEntrance3D(); // v2.11: mulai dari pose netral, siapkan entrance baru
-    S3.entArmed = true; // v2.11: entrance dimainkan begitu model siap
+    S3.entArmed = true; S3.entActive = false;
     toggleSidebar(false);
     applyMood3D();
     if (!S3.ready && !S3.loading) ensureStage3D();
-    else if (S3.ready) { startStageLoop(); s3startEntrance(); }
+    else if (S3.ready) { startStageLoop(); }
 }
-/* =================================================================
-   18b. Rin 3D bisa disentuh (v2.8) — ketuk model, Rin bereaksi.
-   Ketuk dibedakan dari seret: gerak <= 10 px dan durasi <= 400 ms.
-   Raycast ke model VRM, bagian yang kena menentukan reaksi:
-   kepala (elus) / pipi -> malu ala referensi Ridwan (mata merem,
-   alis manyun, mulut manyun) + pipi merah; badan/rok -> kaget.
-   Reaksi: ekspresi berubah 1,8 dtk, kepala menunduk/terkejut sedikit,
-   kalimat Rin muncul di panggung, HP bergetar pelan (Android). */
-var TOUCH_REACTIONS = {
-    // v2.8.8: saat pipi merah, ekspresi = referensi Ridwan (cewek pirang
-    // manyun): mata merem ("blink") + alis manyun ("angry") + mulut
-    // manyun ("ou", ditahan di tick) — bukan lagi senyum/kaget.
-    // v2.8.2: blush = pipi merah saat elus kepala & colek pipi.
-    head: { exprs: ["angry", "blink"], blush: true, lines: ["Hmph... boleh lah, dikit aja.", "Ehehe... elusanmu lumayan juga.", "H-hmph! Bukan berarti aku suka ya...", "M-muka aku panas... jangan diliatin terus!"] },
-    face: { exprs: ["angry", "blink"], blush: true, lines: ["A-apa sih?! Jangan colek-colek!", "Hmph! Pipiku bukan buat dicolek!", "I-ih, pipiku panas... salahmu tuh!"] },
-    body: { exprs: ["Surprised"], blush: false, lines: ["H-hei! Jangan sentuh sembarangan!", "A-apa yang kamu lakukan?!"] },
-    legs: { exprs: ["Surprised"], blush: false, lines: ["H-hei! Jangan sentuh rokku!", "I-ih! Jangan di situ!"] }
-};
-function touchReaction(part) { return TOUCH_REACTIONS[part] || null; }
-function touchPartFromName(name) {
-    if (!name) return null;
-    let n = String(name).toLowerCase();
-    if (n.indexOf("hair") !== -1) return "head";
-    if (n.indexOf("face") !== -1 || n.indexOf("eye") !== -1 || n.indexOf("brow") !== -1 || n.indexOf("mouth") !== -1 || n.indexOf("nose") !== -1) return "face";
-    if (n.indexOf("tops") !== -1 || n.indexOf("body") !== -1 || n.indexOf("chest") !== -1 || n.indexOf("arm") !== -1) return "body";
-    if (n.indexOf("bottoms") !== -1 || n.indexOf("shoes") !== -1 || n.indexOf("skirt") !== -1 || n.indexOf("leg") !== -1) return "legs";
-    return null;
-}
-function touchPartFromObject(obj) {
-    let o = obj;
-    while (o) {
-        let p = touchPartFromName(o.name);
-        if (p) return p;
-        o = o.parent;
-    }
-    return null;
-}
-// Cadangan kalau nama mesh tidak dikenali: dari tinggi titik kena.
-// v2.18: Luna Luna — Kepala 1,417; puncak rambut 1,696; pinggang 0,939.
-// Batas kepala di antara mata (1,489) dan puncak wajah (1,617);
-// batas wajah 0,13 di bawah dagu (1,383), seperti sebelumnya.
-function touchPartFromY(y) {
-    if (typeof y !== "number" || isNaN(y)) return null;
-    if (y >= 1.53) return "head";
-    if (y >= 1.25) return "face";
-    if (y >= 0.76) return "body";
-    if (y >= 0) return "legs";
-    return null;
-}
-function isTapGesture(down, up) {
-    if (!down || !up) return false;
-    return Math.abs(up.x - down.x) <= 10 && Math.abs(up.y - down.y) <= 10 && (up.t - down.t) <= 400;
-}
-function applyTouchExpr3D(exprs) {
-    if (!S3.vrm) return;
-    S3_EXPRS.forEach(function (p) {
-        s3expr(p, exprs.indexOf(p) !== -1 ? 1 : 0);
-    });
+function closeStage3D() {
+    S3.open = false;
+    S3.entActive = false;
+    S3.touchActive = false;
+    S3.moodCur = null;
+    try {
+        if (S3.model && S3.model.internalModel && S3.model.internalModel.motionManager) {
+            S3.model.internalModel.motionManager.stopAllMotions();
+        }
+    } catch (e) {}
+    stopStageLoop();
+    let stage = s3el("stage3d");
+    if (stage) stage.classList.remove("show");
 }
 function s3say(text) {
     let el = s3el("stage3dTouch");
@@ -3091,732 +3072,200 @@ function s3say(text) {
         }, 300);
     }, 2500);
 }
-/* v2.8.4: pipi merah — dua elips pink semi-transparan menempel di
-   tulang kepala, jadi ikut gerak kepala. Posisi diukur dari geometri
-   wajah di file .vrm (analyze-blush.mjs), BUKAN tebakan.
-   v2.18: model baru Luna Luna — tulang kepala di (0, 1.417, 0.025) model
-   space, sumbu lokalnya identitas; mesh wajah y 1.383..1.617
-   (dagu 1.383, mulut 1.413 dari morph A, mata 1.489 dari morph Blink),
-   permukaan pipi di (x ±0.021..0.05, y 1.418..1.474) ada di z -0.0725.
-   Posisi benar (dunia pasca-rotateVRM0): x ±0.033, y kepala +0.025
-   (= 1.442, sedikit di bawah tengah mulut-mata 1.451 — aturan yang
-   sama seperti v2.8.7 di Scarlet: tengah pipi, di atas mulut, di
-   bawah mata), z kepala +0.105 (= +0.080 dunia, 0.008 di depan titik
-   pipi paling maju di pita y 1.418..1.474, z -0.0725) — lalu diubah ke
-   ruang lokal kepala dengan worldToLocal. Orientasi lingkaran diset ke
-   kebalikan kuaternion dunia kepala, jadi menghadap +Z dunia
-   (ke kamera) apa pun orientasi lokal tulangnya. */
-function createBlush3D() {
-    if (!S3.vrm || !S3.THREE) return false;
-    try {
-        let head = S3.vrm.humanoid.getNormalizedBoneNode("head");
-        if (!head) return false;
-        let hp = new S3.THREE.Vector3();
-        head.getWorldPosition(hp);
-        let q = new S3.THREE.Quaternion();
-        head.getWorldQuaternion(q);
-        q.invert();
-        let mats = [];
-        [-1, 1].forEach(function (side) {
-            let geo = new S3.THREE.CircleGeometry(0.019, 24);
-            let mat = new S3.THREE.MeshBasicMaterial({ color: 0xff8fab, transparent: true, opacity: 0, depthWrite: false });
-            let m = new S3.THREE.Mesh(geo, mat);
-            let world = new S3.THREE.Vector3(hp.x + 0.033 * side, hp.y + 0.025, hp.z + 0.105); // v2.18: Luna Luna
-            m.position.copy(head.worldToLocal(world));
-            m.quaternion.copy(q);
-            m.scale.set(1.25, 0.65, 1);
-            head.add(m);
-            mats.push(mat);
-        });
-        S3.blushMats = mats;
-        return true;
-    } catch (e) { return false; }
+function loadScriptL2D(url) {
+    return new Promise(function (resolve, reject) {
+        if (typeof document === "undefined") { reject(new Error("document tidak tersedia")); return; }
+        let sc = document.createElement("script");
+        sc.src = url;
+        sc.async = true;
+        sc.onload = function () { resolve(); };
+        sc.onerror = function () { reject(new Error("gagal memuat " + url)); };
+        (document.head || document.body || document.documentElement).appendChild(sc);
+    });
 }
-function handleTouch3D(e) {
-    if (!S3.vrm || !S3.THREE || !S3.camera || !S3.renderer) return;
-    if (S3.entName) return; // v2.11: sentuhan diabaikan selama entrance
-    let el = S3.renderer.domElement;
-    let r = el.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-    let nx = ((e.clientX - r.left) / r.width) * 2 - 1;
-    let ny = -((e.clientY - r.top) / r.height) * 2 + 1;
-    let rc = new S3.THREE.Raycaster();
-    rc.setFromCamera({ x: nx, y: ny }, S3.camera);
-    let hits = rc.intersectObjects(S3.vrm.scene.children, true);
-    if (!hits.length) return;
-    let hit = hits[0];
-    let part = touchPartFromObject(hit.object) || touchPartFromY(hit.point.y);
-    if (!part) return;
-    let react = touchReaction(part);
-    if (!react) return;
-    let line = react.lines[Math.floor(Math.random() * react.lines.length)];
-    applyTouchExpr3D(react.exprs);
-    S3.touchKind = part;
+// v2.30: pas-kan model ke panggung (skala + tengah). Ukuran dasar
+// diambil dari internalModel (originalWidth/Height) supaya resize
+// tidak menghitung dari ukuran yang sudah diskala.
+function s3fitModel() {
+    if (!S3.model || !S3.app) return;
+    let c = s3el("stage3dCanvas");
+    if (!c || !c.clientWidth || !c.clientHeight) return;
+    let w = c.clientWidth, h = c.clientHeight;
+    try {
+        S3.model.anchor.set(0.5, 0.5);
+        S3.model.position.set(w / 2, h * 0.52);
+        S3.baseY = h * 0.52;
+        let bw = S3.baseW, bh = S3.baseH;
+        if (bw && bh) {
+            let scale = Math.min(w / bw, h / bh) * 0.98;
+            S3.model.scale.set(scale);
+        }
+    } catch (e) {}
+}
+// v2.30: override parameter — dipanggil dari event beforeModelUpdate
+// (internalModel), yaitu SETELAH motion/kedip/fokus/napas/fisika dan
+// SEBELUM model digambar. Kalau dipasang dari ticker biasa, motion
+// (yang menganimasikan hampir semua parameter wajah) akan menimpanya.
+// loadParameters() di akhir update mengembalikan state pasca-motion,
+// jadi override di sini tidak menumpuk ke frame berikutnya.
+function s3applyOverrides() {
+    if (!S3.model || !S3.open) return;
+    let now = s3now();
+    if (S3.touchActive && now >= S3.touchUntil) S3.touchActive = false;
+    let targets = S3.moodTargets || {};
+    let touch = S3.touchActive;
+    if (!S3.moodCur) S3.moodCur = {};
+    MOOD_L2D_ALL_PARAMS.forEach(function (id) {
+        let target = touch ? (TOUCH_L2D_PARAMS[id] !== undefined ? TOUCH_L2D_PARAMS[id] : 0)
+                           : (targets[id] !== undefined ? targets[id] : 0);
+        let cur = (S3.moodCur[id] !== undefined) ? S3.moodCur[id] : s3getParam(id);
+        let next = cur + (target - cur) * 0.25;
+        S3.moodCur[id] = next;
+        s3setParam(id, next);
+    });
+    // Lip-sync (simulasi, seperti dulu): mulut buka-tutup acak selama
+    // Rin bersuara; mulut terbuka saat kaget; tertutup kalau diam.
+    if (S3.speaking) {
+        if (now >= S3.mouthUntil) {
+            S3.mouthTarget = 0.35 + Math.random() * 0.55;
+            S3.mouthUntil = now + 0.09;
+        }
+    } else if (touch) {
+        S3.mouthTarget = 0.5;
+    } else {
+        S3.mouthTarget = 0;
+    }
+    S3.mouthValue += (S3.mouthTarget - S3.mouthValue) * 0.4;
+    s3setParam("ParamMouthOpenY", S3.mouthValue);
+}
+function s3playMotion(group, index, priority) {
+    if (!S3.model) return;
+    try {
+        let p = S3.model.motion(group, index, priority);
+        if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch (e) {}
+}
+function handleTouchL2D(names) {
+    if (!S3.model || !S3.open || S3.entActive) return;
+    if (!names || names.indexOf("Body") === -1) return;
+    s3playMotion("TapBody", 0, 3); // prioritas FORCE: memotong Idle
+    let line = TOUCH_L2D_LINES[Math.floor(Math.random() * TOUCH_L2D_LINES.length)];
     S3.touchActive = true;
-    S3.touchUntil = performance.now() / 1000 + 1.8;
-    if (react.blush) S3.blushUntil = performance.now() / 1000 + 3.5; // v2.8.3: 2,5 -> 3,5 detik, lebih mudah ketangkap
+    S3.touchUntil = s3now() + 1.8;
     s3say(line);
     try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15); } catch (err) {}
 }
-/* =================================================================
-   18c. Rin 3D bergerak bebas (v2.10) — aksi idle acak di panggung.
-   Rin tidak lagi diam: tiap 4–9 detik ia memilih satu aksi kecil
-   (menoleh, miringkan kepala, melambai, meregang, bergoyang,
-   menyentuh rambut, melompat kecil, mengangkat bahu), memainkannya
-   ~1,2–2,5 detik dengan ease-in/ease-out, lalu kembali ke pose
-   netral. Satu aksi dalam satu waktu; reaksi sentuhan (1,8 detik)
-   selalu menang — scheduler menunggu sampai reaksi selesai.
-   Semua offset DITAMBAHKAN di atas pose yang sudah dipasang tick
-   (rest pose lengan ±1,25 rad, napas, goyang leher): sumbu yang
-   dipasang absolut tiap frame (leher y/z, spine x, chest x,
-   upperArm z) diubah dengan +=, sumbu lain dipasang absolut dari
-   pose gerak (0 saat idle) supaya tidak menumpuk antar frame.
-   Gerak hanya jalan saat panggung terbuka; saat ditutup, scheduler
-   berhenti dan pose dikembalikan netral.
-   v2.14: gerak lebih natural — envelope baru (naik lembut + overshoot
-   kecil lalu menetap, turun pelan), sendi di-stagger (kepala dulu,
-   torso ~60 ms, lengan ~120 ms; pulih urutan terbalik), antisipasi
-   (lambaian/lompatan diawali gerakan kecil berlawanan) + follow-through
-   (osilasi kecil yang mereda setelah kepala bergerak), durasi & jeda
-   bervariasi, dan blend/cross-fade (batal karena sentuhan tidak lagi
-   snap ke nol). Micro-motion (drift kepala + weight-shift) jalan terus
-   di s3microTick supaya Rin tidak pernah membeku total. */
-var S3_GESTURE_ACTIONS = ["look", "tilt", "wave", "stretch", "sway", "hairtouch", "bounce", "shrug"];
-var S3_GESTURE_DUR = { look: 2.2, tilt: 1.6, wave: 2.4, stretch: 2.0, sway: 2.4, hairtouch: 2.0, bounce: 1.4, shrug: 1.5 };
-function s3now() {
-    try { return (typeof performance !== "undefined" && performance.now) ? performance.now() / 1000 : 0; } catch (e) { return 0; }
-}
-function s3easeInOut(p) {
-    p = Math.min(Math.max(p, 0), 1);
-    return p * p * (3 - 2 * p);
-}
-function s3trap(p) { // naik 0-0.3, tahan 0.3-0.7, turun 0.7-1
-    if (p < 0.3) return s3easeInOut(p / 0.3);
-    if (p > 0.7) return 1 - s3easeInOut((p - 0.7) / 0.3);
-    return 1;
-}
-function s3bump(p) { // 0 -> 1 -> 0 halus
-    return Math.sin(Math.min(Math.max(p, 0), 1) * Math.PI);
-}
-function s3clamp01(v) { return Math.min(Math.max(v, 0), 1); }
-// v2.14: attack envelope — naik lembut (smoothstep) + overshoot kecil
-// (~4%) yang mereda lalu menetap di 1. s3easeSettle(0)=0, (0.5)=0.5,
-// (1)=1; puncaknya sedikit di atas 1 di sekitar q=0,87.
-function s3easeSettle(q) {
-    q = s3clamp01(q);
-    let a = s3easeInOut(q);
-    let b = Math.sin(s3clamp01((q - 0.5) / 0.5) * Math.PI);
-    return a + 0.15 * b * b;
-}
-// v2.14: envelope gerak natural — attack (easeSettle, mulai setelah
-// atkDelay), hold di 1, release (ease-in-out pelan, mulai setelah
-// relDelay, selesai tepat di p=1). atkDelay/relDelay dalam fraksi
-// durasi gerak; dipakai untuk stagger antar kelompok sendi.
-function s3envNat(p, atkDelay, relDelay, up, down) {
-    up = up || 0.28; down = down || 0.30;
-    let a = s3easeSettle(s3clamp01((p - (atkDelay || 0)) / up));
-    let relStart = (1 - down) + (relDelay || 0);
-    let r = 1 - s3easeInOut(s3clamp01((p - relStart) / Math.max(0.05, 1 - relStart)));
-    return a * r;
-}
-// v2.14: follow-through — osilasi kecil yang mereda setelah kepala
-// bergerak (seperti pegas). 0 sebelum delay, mereda ke ~0 di akhir.
-function s3follow(p, delay) {
-    let q = p - (delay || 0.12);
-    if (q <= 0) return 0;
-    return Math.sin(q * Math.PI * 3) * Math.exp(-q * 3.5);
-}
-// v2.14: gabung dua pose offset (a + b*w), dipakai untuk cross-fade.
-function s3mixPose(a, b, w) {
-    let o = s3zeroPose();
-    let keys = [["neck", ["x", "y", "z"]], ["spine", ["x", "y", "z"]], ["chest", ["x", "y"]],
-        ["hips", ["y", "ry", "rz"]], ["armL", ["z", "x"]], ["armR", ["z", "x"]],
-        ["foreL", ["x"]], ["foreR", ["x"]], ["handR", ["z"]]];
-    keys.forEach(function (kv) {
-        let part = kv[0];
-        kv[1].forEach(function (ax) {
-            o[part][ax] = (a[part][ax] || 0) + (b[part][ax] || 0) * w;
-        });
-    });
-    return o;
-}
-// v2.14: mulai blend-out dari pose saat ini (dipakai saat sentuhan
-// membatalkan gerak) — pose memudar ke nol selama dur detik, bukan snap.
-function s3startBlendOut(from, now, dur) {
-    if (!from) return;
-    S3.blend = { from: from, t0: now, dur: dur || 0.3 };
-}
-// v2.14: micro-motion terus-menerus di antara gerak — Rin tidak pernah
-// membeku total. Drift kepala (random-walk yaw/roll/pitch kecil yang
-// di-lerp pelan ke target baru tiap 2,5-4,5 detik) + weight-shift
-// (goyang pinggul/badan sangat pelan). Kontribusi tiap frame dihitung
-// sebagai selisih dari frame sebelumnya (microPrev) supaya tidak
-// menumpuk; dilewati selama entrance (pose entrance yang pegang).
-function s3microTick(now, dt, t) {
-    if (!S3.open || !S3.vrm) return;
-    if (S3.entName) { S3.microPrev = null; return; } // entrance: jangan ganggu
-    if (!S3.drift) S3.drift = { yaw: 0, roll: 0, pitch: 0, yawT: 0, rollT: 0, pitchT: 0, next: 0 };
-    if (!S3.microPrev) S3.microPrev = { neckY: 0, neckZ: 0, neckX: 0, hipsRz: 0, spineY: 0 };
-    let d = S3.drift, pv = S3.microPrev;
-    if (now >= d.next) {
-        d.yawT = (Math.random() * 2 - 1) * 0.04;
-        d.rollT = (Math.random() * 2 - 1) * 0.03;
-        d.pitchT = (Math.random() * 2 - 1) * 0.025;
-        d.next = now + 2.5 + Math.random() * 2;
-    }
-    let k = Math.min(1, (dt || 0.016) * 1.2);
-    d.yaw += (d.yawT - d.yaw) * k;
-    d.roll += (d.rollT - d.roll) * k;
-    d.pitch += (d.pitchT - d.pitch) * k;
-    let neck = s3bone("neck"), hips = s3bone("hips"), spine = s3bone("spine");
-    if (neck) {
-        neck.rotation.y += d.yaw - pv.neckY; pv.neckY = d.yaw;
-        neck.rotation.z += d.roll - pv.neckZ; pv.neckZ = d.roll;
-        if (S3.touchActive) { pv.neckX = 0; } // sentuhan yang pegang sumbu x
-        else { neck.rotation.x += d.pitch - pv.neckX; pv.neckX = d.pitch; }
-    }
-    if (S3.gestName) { pv.hipsRz = 0; pv.spineY = 0; } // gerak menimpa absolut sumbu ini
-    if (hips) { let w = 0.015 * Math.sin(t * 0.33); hips.rotation.z += w - pv.hipsRz; pv.hipsRz = w; }
-    if (spine) { let w = 0.02 * Math.sin(t * 0.33 + 1.2); spine.rotation.y += w - pv.spineY; pv.spineY = w; }
-}
-function s3zeroPose() {
-    return {
-        neck: { x: 0, y: 0, z: 0 }, spine: { x: 0, y: 0, z: 0 }, chest: { x: 0, y: 0 },
-        hips: { y: 0, ry: 0, rz: 0 },
-        armL: { z: 0, x: 0 }, armR: { z: 0, x: 0 },
-        foreL: { x: 0 }, foreR: { x: 0 }, handR: { z: 0 }
-    };
-}
-var S3_GESTURE_ZERO = s3zeroPose();
-function s3gestureParams(name) {
-    if (name === "look") {
-        return {
-            yaw: (0.25 + Math.random() * 0.15) * (Math.random() < 0.5 ? -1 : 1),
-            pitch: -0.05 + Math.random() * 0.17
-        };
-    }
-    if (name === "tilt") {
-        return { z: (0.10 + Math.random() * 0.06) * (Math.random() < 0.5 ? -1 : 1) };
-    }
-    return {};
-}
-function s3gestureOffsets(name, p, pr) {
-    let o = s3zeroPose();
-    pr = pr || {};
-    // v2.14: stagger — kepala dulu (atk 0 / rel 0.06), torso menyusul
-    // (atk 0.03 / rel 0.03), lengan terakhir (atk 0.06 / rel 0).
-    // Pulih urutan terbalik: lengan dulu, kepala terakhir.
-    let eH, eT, eA;
-    if (name === "tilt" || name === "stretch" || name === "shrug") {
-        eH = s3envNat(p, 0, 0.06, 0.42, 0.42);
-        eT = s3envNat(p, 0.03, 0.03, 0.42, 0.42);
-        eA = s3envNat(p, 0.06, 0, 0.42, 0.42);
-    } else {
-        eH = s3envNat(p, 0, 0.06, 0.28, 0.30);
-        eT = s3envNat(p, 0.03, 0.03, 0.28, 0.30);
-        eA = s3envNat(p, 0.06, 0, 0.28, 0.30);
-    }
-    if (name === "look") {
-        o.neck.y = (pr.yaw || 0.3) * eH;
-        o.neck.x = (pr.pitch || 0) * eH;
-        // v2.14: follow-through — kepala sedikit melawan arah lalu mereda
-        o.neck.y += (pr.yaw || 0.3) * 0.10 * s3follow(p, 0.12) * eH;
-        o.spine.y = (pr.yaw || 0.3) * 0.25 * eT;
-    } else if (name === "tilt") {
-        o.neck.z = (pr.z || 0.12) * eH;
-        o.neck.x = 0.04 * eH;
-        o.neck.z += (pr.z || 0.12) * 0.15 * s3follow(p, 0.12) * eH;
-    } else if (name === "wave") {
-        let w = Math.sin(p * Math.PI * 2 * 2.5); // kibas ~2,5x selama lambaian
-        o.armR.z = 1.55 * eA - 0.12 * s3bump(s3clamp01(p / 0.15)); // v2.14: antisipasi — lengan turun sedikit dulu
-        o.armR.x = -0.15 * eA;
-        o.foreR.x = (0.55 + 0.18 * w) * eA;
-        o.handR.z = 0.25 * w * eA;
-        o.neck.z = -0.05 * eH;
-    } else if (name === "stretch") {
-        o.armL.z = -0.28 * eA; o.armR.z = 0.28 * eA;
-        o.foreL.x = 0.15 * eA; o.foreR.x = 0.15 * eA;
-        o.spine.x = -0.05 * eT; o.chest.x = -0.03 * eT; o.neck.x = -0.04 * eH;
-    } else if (name === "sway") {
-        let s = Math.sin(p * Math.PI * 2 * 2); // 2 ayunan
-        o.hips.rz = 0.05 * s * eT;
-        o.spine.y = 0.08 * s * eT;
-        o.neck.y = -0.05 * s * eH;
-    } else if (name === "hairtouch") {
-        o.armR.z = 0.85 * eA; o.armR.x = 0.25 * eA;
-        o.foreR.x = 0.95 * eA;
-        o.neck.z = 0.06 * eH; o.neck.x = 0.03 * eH;
-    } else if (name === "bounce") {
-        let b = Math.abs(Math.sin(p * Math.PI * 2)); // 2 lompatan kecil
-        o.hips.y = 0.012 * b * eT - 0.006 * s3bump(s3clamp01(p / 0.18)); // v2.14: antisipasi — jongkok sedikit dulu
-        o.spine.x = 0.02 * b * eT;
-    } else if (name === "shrug") {
-        o.armL.z = -0.18 * eA; o.armR.z = 0.18 * eA;
-        o.chest.x = -0.03 * eT; o.neck.x = 0.04 * eH;
-    }
-    return o;
-}
-function s3bone(name) {
-    if (!S3.vrm || !S3.vrm.humanoid) return null;
-    try { return S3.vrm.humanoid.getNormalizedBoneNode(name); } catch (e) { return null; }
-}
-function s3applyGesturePose(o) {
-    if (!S3.vrm || !S3.vrm.humanoid || !o) return;
-    let neck = s3bone("neck"), spine = s3bone("spine"), chest = s3bone("chest"),
-        hips = s3bone("hips"),
-        la = s3bone("leftUpperArm"), ra = s3bone("rightUpperArm"),
-        lla = s3bone("leftLowerArm"), rla = s3bone("rightLowerArm"),
-        rh = s3bone("rightHand");
-    // Sumbu yang dipasang absolut tiap frame oleh tick (napas/goyang):
-    // tambah offset di atasnya supaya napas tetap jalan di bawah gerak.
-    // neck.rotation.x DIKECUALIKAN saat sentuhan aktif: sumbu itu milik
-    // reaksi sentuhan kepala (dipasang tiap frame di blok sentuhan).
-    if (neck) { neck.rotation.y += o.neck.y; neck.rotation.z += o.neck.z; if (!S3.touchActive) neck.rotation.x = o.neck.x; }
-    if (spine) { spine.rotation.x += o.spine.x; spine.rotation.y = o.spine.y; spine.rotation.z = o.spine.z; }
-    if (chest) { chest.rotation.x += o.chest.x; chest.rotation.y = o.chest.y; }
-    // Lengan: TAMBAH ke rest pose (±1,25 rad, dipasang ulang tiap frame
-    // oleh applyRestPose3D) — jangan pernah timpa rotation.z lengan.
-    if (la) { la.rotation.z += o.armL.z; la.rotation.x = o.armL.x; }
-    if (ra) { ra.rotation.z += o.armR.z; ra.rotation.x = o.armR.x; }
-    if (lla) lla.rotation.x = o.foreL.x;
-    if (rla) rla.rotation.x = o.foreR.x;
-    if (rh) rh.rotation.z = o.handR.z;
-    if (hips) {
-        if (S3.hipsBaseY === null || S3.hipsBaseY === undefined) S3.hipsBaseY = hips.position.y;
-        hips.position.y = S3.hipsBaseY + o.hips.y;
-        hips.rotation.y = o.hips.ry;
-        hips.rotation.z = o.hips.rz;
-    }
-}
-function s3gestureTick(now) {
-    if (!S3.open || !S3.vrm) return;
-    if (S3.entName) return; // v2.11: gerak idle menunggu entrance selesai
-    // Sentuhan menang: batalkan gerak yang sedang jalan — tapi jangan
-    // snap ke nol; pose memudar cepat (0,25 dtk) lewat blend-out,
-    // lalu diam sampai reaksi sentuhan selesai (touchActive 1,8 detik).
-    if (S3.touchActive) {
-        if (S3.gestName) {
-            let p = Math.min(Math.max((now - S3.gestT0) / S3.gestDur, 0), 1);
-            s3startBlendOut(s3gestureOffsets(S3.gestName, p, S3.gestParams), now, 0.25);
-            S3.gestName = null; S3.gestParams = null;
-            S3.gestNext = now + 2; // jeda sebentar setelah disentuh
-        }
-    } else if (!S3.gestName) {
-        if (now >= S3.gestNext) {
-            let pool = S3_GESTURE_ACTIONS.filter(function (a) { return a !== S3.gestLast; });
-            let name = pool[Math.floor(Math.random() * pool.length)];
-            S3.gestName = name;
-            S3.gestLast = name;
-            S3.gestT0 = now;
-            // v2.14: durasi bervariasi ±30% supaya ritme tidak metronom
-            S3.gestDur = (S3_GESTURE_DUR[name] || 2) * (0.7 + Math.random() * 0.6);
-            S3.gestParams = s3gestureParams(name);
-        }
-    }
-    // Susun pose akhir: gerak aktif + blend-out yang sedang memudar
-    // (cross-fade, bukan snap). Kalau tidak ada gerak & tidak ada blend,
-    // pose dibiarkan (sama seperti v2.10) kecuali saat gerak baru berakhir.
-    let o = null, applyZero = false;
-    if (S3.gestName) {
-        let p = (now - S3.gestT0) / S3.gestDur;
-        if (p >= 1) {
-            S3.gestName = null;
-            S3.gestParams = null;
-            // v2.14: jeda 3-8 detik, kadang lebih lama (20% +3 detik)
-            let gap = 3 + Math.random() * 5;
-            if (Math.random() < 0.2) gap += 3;
-            S3.gestNext = now + gap;
-            if (S3.microPrev) { S3.microPrev.hipsRz = 0; S3.microPrev.spineY = 0; }
-            applyZero = true;
-        } else {
-            o = s3gestureOffsets(S3.gestName, p, S3.gestParams);
-        }
-    }
-    if (S3.blend) {
-        let bp = (now - S3.blend.t0) / S3.blend.dur;
-        if (bp >= 1) {
-            S3.blend = null;
-            if (!S3.gestName) applyZero = true;
-        } else {
-            let bf = 1 - s3easeInOut(s3clamp01(bp));
-            o = s3mixPose(o || s3zeroPose(), S3.blend.from, bf);
-        }
-    }
-    if (o) s3applyGesturePose(o);
-    else if (applyZero) s3applyGesturePose(S3_GESTURE_ZERO);
-}
-function resetGesture3D() {
-    S3.gestName = null;
-    S3.gestParams = null;
-    S3.gestNext = 0;
-    S3.blend = null; // v2.14
-    S3.microPrev = null; // v2.14: kontribusi mikro lama sudah dihapus pose nol
-    if (S3.vrm) s3applyGesturePose(S3_GESTURE_ZERO);
-}
-/* =================================================================
-   18d. Rin 3D masuk panggung (v2.11) — animasi entrance acak.
-   Tiap kali panggung dibuka, Rin "datang" dengan cara berbeda:
-   jalan dari kiri/kanan, muncul dari bawah, berputar masuk,
-   melambai sambil muncul, atau mengintip dulu baru masuk. Satu
-   entrance (~1,5–2,5 detik, ease-in/ease-out), lalu pose netral
-   dan gerak idle v2.10 mengambil alih. Entrance yang sama tidak
-   diulang dua kali berturut-turut; sentuhan & seret diabaikan
-   selama entrance; kalau model masih dimuat saat panggung dibuka,
-   entrance dimainkan begitu muat selesai (sekali saja).
-   Semua offset DITAMBAHKAN di atas pose tick (rest pose lengan
-   ±1,25 rad, napas): lengan pakai += seperti v2.10; kaki
-   (paha/betis) dipasang absolut tiap frame selama entrance dan
-   dikembalikan 0 di akhir, karena tick tidak menyentuh kaki.
-   Root model (vrm.scene) digeser/diputar hanya selama entrance
-   dan dikembalikan ke (0, 0, baseRotY=π) di akhir — v2.11.1:
-   rotasi 0 = membelakangi kamera karena rotateVRM0 memutar
-   model 180°, jadi semua offset rotasi entrance bersifat
-   RELATIF terhadap baseRotY. Rebahan sengaja TIDAK dibuat: frame setengah badan +
-   zona sentuh berdiri tidak cocok untuk pose rebahan. */
-var S3_ENTRANCE_ACTIONS = ["walkleft", "walkright", "rise", "spin", "wavehello", "peek"];
-var S3_ENTRANCE_DUR = { walkleft: 2.2, walkright: 2.2, rise: 1.8, spin: 2.0, wavehello: 2.2, peek: 2.5 };
-function s3entranceZero() {
-    let o = s3zeroPose();
-    o.root = { x: 0, y: 0, ry: 0 };
-    o.legL = { x: 0 }; o.legR = { x: 0 };
-    o.shinL = { x: 0 }; o.shinR = { x: 0 };
-    return o;
-}
-var S3_ENTRANCE_ZERO = s3entranceZero();
-function s3entranceParams(name) {
-    if (name === "walkleft") return { side: -1 };
-    if (name === "walkright") return { side: 1 };
-    if (name === "peek") return { side: Math.random() < 0.5 ? -1 : 1 };
-    return {};
-}
-function s3entranceOffsets(name, p, pr) {
-    let o = s3entranceZero();
-    pr = pr || {};
-    let e = s3easeInOut(p);
-    if (name === "walkleft" || name === "walkright") {
-        let side = pr.side || -1;
-        o.root.x = side * 0.9 * (1 - e); // dari luar frame ke tengah
-        let w = Math.sin(p * Math.PI * 2 * 2); // 2 langkah penuh
-        let env = p < 0.8 ? 1 : Math.max(0, 1 - (p - 0.8) / 0.2); // kaki lurus menjelang sampai
-        o.legL.x = -0.45 * w * env;
-        o.legR.x = 0.45 * w * env;
-        o.shinL.x = 0.55 * Math.max(0, w) * env;
-        o.shinR.x = 0.55 * Math.max(0, -w) * env;
-        o.armL.z = -0.12 * w * env;
-        o.armR.z = 0.12 * w * env;
-        o.hips.y = 0.012 * Math.abs(w) * env;
-    } else if (name === "rise") {
-        o.root.y = -0.55 * (1 - e); // muncul dari bawah frame
-        if (p > 0.85) o.root.y += 0.015 * Math.sin((p - 0.85) / 0.15 * Math.PI); // hentakan kecil saat mendarat
-        o.spine.x = -0.03 * s3bump(p);
-    } else if (name === "spin") {
-        o.root.ry = -2 * Math.PI * (1 - e); // satu putaran penuh, berakhir menghadap kamera
-        o.root.x = 0.15 * (1 - e); // sedikit meluncur sambil berputar
-    } else if (name === "wavehello") {
-        let t = s3trap(p);
-        let w = Math.sin(p * Math.PI * 2 * 2); // kibas ~2x
-        o.root.y = -0.25 * (1 - e); // muncul dari bawah sambil melambai
-        o.armR.z = 1.55 * t;
-        o.armR.x = -0.15 * t;
-        o.foreR.x = (0.55 + 0.18 * w) * t;
-        o.handR.z = 0.25 * w * t;
-        o.neck.z = -0.05 * t;
-    } else if (name === "peek") {
-        let side = pr.side || -1;
-        if (p < 0.45) {
-            let q = s3easeInOut(p / 0.45);
-            o.root.x = side * (0.9 - 0.55 * q); // masuk setengah
-            let w = Math.sin((p / 0.45) * Math.PI * 2);
-            o.legL.x = -0.3 * w; o.legR.x = 0.3 * w;
-        } else if (p < 0.65) {
-            o.root.x = side * 0.35; // jeda mengintip
-            o.neck.z = 0.08 * side;
-        } else {
-            let q = s3easeInOut((p - 0.65) / 0.35);
-            o.root.x = side * 0.35 * (1 - q); // masuk penuh
-            let w = Math.sin(((p - 0.65) / 0.35) * Math.PI * 2);
-            o.legL.x = -0.3 * w; o.legR.x = 0.3 * w;
-        }
-    }
-    return o;
-}
-function s3applyEntrancePose(o) {
-    if (!S3.vrm || !o) return;
-    s3applyGesturePose(o); // badan — sama seperti gerak idle (tambah di atas rest pose)
-    let sc = S3.vrm.scene;
-    if (sc) {
-        sc.position.x = o.root.x;
-        sc.position.y = o.root.y;
-        // v2.11.1: rotasi entrance RELATIF terhadap rotasi dasar menghadap
-        // kamera (baseRotY = π). Dulu absolut: ry=0 membatalkan rotateVRM0
-        // sehingga Rin membelakangi kamera setiap kali entrance selesai.
-        sc.rotation.y = (S3.baseRotY || Math.PI) + o.root.ry;
-    }
-    let tl = s3bone("leftUpperLeg"), tr = s3bone("rightUpperLeg"),
-        sl = s3bone("leftLowerLeg"), sr = s3bone("rightLowerLeg");
-    if (tl) tl.rotation.x = o.legL.x;
-    if (tr) tr.rotation.x = o.legR.x;
-    if (sl) sl.rotation.x = o.shinL.x;
-    if (sr) sr.rotation.x = o.shinR.x;
-}
-function s3startEntrance() {
-    if (!S3.open || !S3.vrm || !S3.entArmed) return;
+// v2.30: entrance sederhana — fade-in + naik sedikit (~0,9 detik).
+// Bukan entrance lama (jalan/berputar/mengintip); model 2D cukup
+// muncul pelan. Dimainkan tiap kali panggung dibuka (begitu model siap).
+function s3startEntranceL2D() {
+    if (!S3.open || !S3.model || !S3.entArmed) return;
     S3.entArmed = false;
-    let pool = S3_ENTRANCE_ACTIONS.filter(function (a) { return a !== S3.entLast; });
-    let name = pool[Math.floor(Math.random() * pool.length)];
-    S3.entName = name;
-    S3.entLast = name;
+    S3.entActive = true;
     S3.entT0 = s3now();
-    S3.entDur = S3_ENTRANCE_DUR[name] || 2;
-    S3.entParams = s3entranceParams(name);
-    S3.gestNext = S3.entT0 + S3.entDur + 1; // gerak idle menunggu entrance selesai
+    S3.baseY = S3.model.position.y;
+    try { S3.model.alpha = 0; } catch (e) {}
 }
-function s3entranceTick(now) {
-    if (!S3.open || !S3.vrm || !S3.entName) return;
-    let p = (now - S3.entT0) / S3.entDur;
+function s3entranceTickL2D(now) {
+    if (!S3.entActive || !S3.model) return;
+    let p = (now - S3.entT0) / (S3.entDur || 0.9);
     if (p >= 1) {
-        S3.entName = null;
-        S3.entParams = null;
-        s3applyEntrancePose(S3_ENTRANCE_ZERO); // kembali ke pose netral persis
-        S3.gestNext = now + 2 + Math.random() * 2; // gerak idle pertama setelah entrance
+        S3.entActive = false;
+        try { S3.model.alpha = 1; S3.model.position.y = S3.baseY; } catch (e) {}
         return;
     }
-    s3applyEntrancePose(s3entranceOffsets(S3.entName, p, S3.entParams));
+    let e = s3easeInOut(p);
+    try {
+        S3.model.alpha = e;
+        S3.model.position.y = S3.baseY + (1 - e) * 30;
+    } catch (err) {}
 }
-function resetEntrance3D() {
-    S3.entName = null;
-    S3.entParams = null;
-    S3.entArmed = false;
-    if (S3.vrm) {
-        s3applyEntrancePose(S3_ENTRANCE_ZERO);
-        S3.dragRotY = S3.baseRotY || Math.PI; // v2.11.1: seret mulai dari rotasi dasar, bukan 0
-    }
-}
-function closeStage3D() {
-    S3.open = false;
-    resetEntrance3D(); // v2.11: hentikan entrance + kembali ke pose netral
-    resetGesture3D(); // v2.10: berhenti + kembali ke pose netral
-    stopStageLoop();
-    let stage = s3el("stage3d");
-    if (stage) stage.classList.remove("show");
+function s3tickL2D() {
+    if (!S3.open) return;
+    s3entranceTickL2D(s3now());
 }
 async function ensureStage3D() {
     S3.loading = true;
-    s3status("Memuat Rin 3D…");
+    s3status("Memuat Rin L2D…");
     try {
         if (typeof window === "undefined" || typeof window.WebGLRenderingContext === "undefined") {
             throw new Error("WebGL tidak tersedia");
         }
-        let THREE = await import("three");
-        let VRM = await import("@pixiv/three-vrm");
-        let GLTFLoaderMod = await import("three/addons/loaders/GLTFLoader.js");
+        await loadScriptL2D(L2D_CORE_URL);
+        if (typeof window === "undefined" || !window.Live2DCubismCore) throw new Error("Cubism Core gagal dimuat");
+        await loadScriptL2D(L2D_PIXI_URL);
+        if (!window.PIXI) throw new Error("PIXI gagal dimuat");
+        await loadScriptL2D(L2D_LIVE2D_URL);
+        if (!window.PIXI.live2d || !window.PIXI.live2d.Live2DModel) throw new Error("pixi-live2d-display gagal dimuat");
         let container = s3el("stage3dCanvas");
         if (!container) throw new Error("wadah panggung tidak ada");
-        let renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(container.clientWidth || 300, container.clientHeight || 400);
+        let app = new window.PIXI.Application({
+            width: container.clientWidth || 300,
+            height: container.clientHeight || 400,
+            transparent: true,
+            antialias: true,
+            resolution: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2),
+            autoStart: false
+        });
         container.innerHTML = "";
-        container.appendChild(renderer.domElement);
-        let scene = new THREE.Scene();
-        let camera = new THREE.PerspectiveCamera(26, (container.clientWidth || 300) / (container.clientHeight || 400), 0.1, 20);
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a9e, 1.2));
-        let dir = new THREE.DirectionalLight(0xffffff, 1.5);
-        dir.position.set(1, 2, 2);
-        scene.add(dir);
-        let loader = new GLTFLoaderMod.GLTFLoader();
-        loader.register(function (parser) { return new VRM.VRMLoaderPlugin(parser); });
-        let gltf = await loader.loadAsync("rin-3d.vrm");
-        let vrm = gltf.userData.vrm;
-        if (!vrm) throw new Error("bukan model VRM");
-        // v2.5.1: model VRM 0.0 menghadap -Z, putar 180° supaya menghadap kamera.
-        VRM.VRMUtils.rotateVRM0(vrm);
-        S3.baseRotY = vrm.scene.rotation.y; // v2.11.1: catat rotasi dasar menghadap kamera (π)
-        applyRestPose3D(vrm);
-        let hips0 = vrm.humanoid.getNormalizedBoneNode("hips");
-        if (hips0) S3.hipsBaseY = hips0.position.y; // v2.10: dasar untuk lompatan kecil
-        scene.add(vrm.scene);
-        scene.updateMatrixWorld(true);
-        // Frame setengah badan dari posisi kepala (pinggang ke atas).
-        // v2.5.2: framing lebih rapat (rambut ±0.12, puncak kepala 1.38).
-        let head = vrm.humanoid.getNormalizedBoneNode("head");
-        let hp = new THREE.Vector3();
-        head.getWorldPosition(hp);
-        camera.position.set(0, hp.y, 1.52); // v2.18: 1.45 -> 1.52, ujung rambut + kuping kucing (1,696) kelewat batas atas frame lama (~1,69)
-        camera.lookAt(0, hp.y - 0.065, 0);
-        S3.vrm = vrm; S3.renderer = renderer; S3.scene = scene;
-        S3.camera = camera; S3.THREE = THREE;
-        let blushOk = false; // v2.8.3: catat kalau pipi merah gagal dibuat
-        try { blushOk = createBlush3D(); } catch (e) {}
-        // Seret untuk memutar model; ketuk (tanpa seret) = sentuhan (v2.8).
-        let el = renderer.domElement;
-        el.style.touchAction = "none";
-        el.addEventListener("pointerdown", function (e) {
-            if (S3.entName) return; // v2.11: seret diabaikan selama entrance
-            S3.dragX = e.clientX; S3.dragRotY = vrm.scene.rotation.y;
-            S3.tapX = e.clientX; S3.tapY = e.clientY; S3.tapT = performance.now();
-            try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        container.appendChild(app.view);
+        let model = await window.PIXI.live2d.Live2DModel.from(L2D_MODEL_URL, {
+            autoInteract: true,
+            motionPreload: "ALL"
         });
-        el.addEventListener("pointermove", function (e) {
-            if (S3.dragX === null || S3.entName) return; // v2.11: jangan putar model saat entrance
-            if (S3.tapX !== null && (Math.abs(e.clientX - S3.tapX) > 10 || Math.abs(e.clientY - S3.tapY) > 10)) S3.tapX = null;
-            vrm.scene.rotation.y = S3.dragRotY + (e.clientX - S3.dragX) * 0.006;
-        });
-        ["pointerup", "pointercancel"].forEach(function (ev) {
-            el.addEventListener(ev, function (e) {
-                if (ev === "pointerup" && S3.tapX !== null) {
-                    let up = { x: e.clientX, y: e.clientY, t: performance.now() };
-                    let down = { x: S3.tapX, y: S3.tapY, t: S3.tapT };
-                    if (isTapGesture(down, up)) handleTouch3D(e);
-                }
-                S3.dragX = null; S3.tapX = null;
-            });
-        });
-        if (typeof window !== "undefined" && window.addEventListener) {
+        if (!model) throw new Error("model gagal dimuat");
+        model.autoInteract = true; // tatap ikut pointer + ketuk (pasti aktif)
+        let im = model.internalModel;
+        S3.baseW = (im && im.originalWidth) || model.width || 0;
+        S3.baseH = (im && im.originalHeight) || model.height || 0;
+        app.stage.addChild(model);
+        S3.model = model; S3.app = app;
+        s3fitModel();
+        model.on("hit", handleTouchL2D);
+        if (im && typeof im.on === "function") {
+            im.on("beforeModelUpdate", s3applyOverrides);
+        } else {
+            // Cadangan kalau event tidak tersedia: override dari ticker
+            // (kalah melawan motion, tapi tidak crash).
+            try { app.ticker.add(s3applyOverrides); } catch (e) {}
+        }
+        if (!S3.resizeBound && typeof window !== "undefined" && window.addEventListener) {
+            S3.resizeBound = true;
             window.addEventListener("resize", function () {
-                if (!S3.open || !S3.renderer || !S3.camera) return;
+                if (!S3.open || !S3.app || !S3.model) return;
                 let c = s3el("stage3dCanvas");
                 if (!c || !c.clientWidth || !c.clientHeight) return;
-                S3.camera.aspect = c.clientWidth / c.clientHeight;
-                S3.camera.updateProjectionMatrix();
-                S3.renderer.setSize(c.clientWidth, c.clientHeight);
+                try {
+                    S3.app.renderer.resize(c.clientWidth, c.clientHeight);
+                    s3fitModel();
+                } catch (e) {}
             });
         }
         S3.ready = true;
-        s3loosenHairSprings(); // v2.17: rambut lebih lepas saat digeser
+        S3.loading = false;
         s3status("");
-        if (!blushOk) s3status("Blush gagal dibuat"); // v2.8.3: diagnosa di layar
         applyMood3D();
+        s3playMotion("Idle"); // motion Idle acak pertama; MotionManager lanjut otomatis
         startStageLoop();
-        if (S3.open && S3.entArmed) s3startEntrance(); // v2.11: entrance begitu model selesai dimuat
     } catch (e) {
         S3.loading = false;
-        s3status("Rin 3D tidak bisa dimuat di perangkat ini. Coba lagi nanti ya.");
-        showToast("Hmph! Rin 3D gagal dimuat");
+        s3status("Rin L2D tidak bisa dimuat di perangkat ini. Coba lagi nanti ya.");
+        showToast("Hmph! Rin L2D gagal dimuat");
     }
 }
-// v2.17: longgarkan pegas rambut (spring bone) supaya rambut terurai saat
-// model digeser. Model Naiya punya 13 grup rambut J_Sec_Hair1_xx dengan
-// stiffness 0,4-1,0 dan dragForce 0,4 - terlalu kaku, ayunannya nyaris
-// tidak kelihatan. Rok + bust tidak disentuh. Dijaga try/catch supaya
-// bentuk library yang berubah tidak merusak panggung.
-function s3loosenHairSprings() {
-    try {
-        let mgr = S3.vrm && S3.vrm.springBoneManager;
-        if (!mgr || !mgr.joints) return;
-        mgr.joints.forEach(function (joint) {
-            if (!joint || !joint.bone || !joint.settings) return;
-            let name = joint.bone.name || "";
-            if (name.indexOf("J_Sec_Hair1") !== 0) return;
-            joint.settings.stiffness = joint.settings.stiffness * 0.55;
-            joint.settings.dragForce = joint.settings.dragForce * 0.5;
-        });
-    } catch (e) {}
-}
 function startStageLoop() {
-    if (!S3.ready || !S3.open || S3.raf) return;
-    if (!S3.clock) S3.clock = new S3.THREE.Clock();
-    S3.nextBlink = performance.now() / 1000 + 2;
-    let tick = function () {
-        if (!S3.open) return;
-        S3.raf = requestAnimationFrame(tick);
-        try {
-        let dt = Math.min(S3.clock.getDelta(), 0.05);
-        let t = S3.clock.elapsedTime;
-        let vrm = S3.vrm;
-        if (!vrm) return;
-        applyRestPose3D(vrm); // v2.5.1: jaga pose santai tetap menempel
-        // Napas idle + goyang halus. v2.14: dua harmonik dengan frekuensi
-        // yang tidak kelipatan bulat, supaya polanya tidak berulang persis
-        // (metronom) — amplitudo total tetap sekecil dulu.
-        let spine = vrm.humanoid.getNormalizedBoneNode("spine");
-        if (spine) spine.rotation.x = 0.04 + Math.sin(t * 1.2) * 0.018 + Math.sin(t * 0.53 + 1.7) * 0.008;
-        let chest = vrm.humanoid.getNormalizedBoneNode("chest");
-        if (chest) chest.rotation.x = Math.sin(t * 1.2 + 0.4) * 0.018 + Math.sin(t * 0.47 + 0.9) * 0.007;
-        let neck = vrm.humanoid.getNormalizedBoneNode("neck");
-        if (neck) {
-            neck.rotation.y = Math.sin(t * 0.5) * 0.07 + Math.sin(t * 0.23 + 2.0) * 0.04;
-            neck.rotation.z = Math.sin(t * 0.7) * 0.025 + Math.sin(t * 0.31 + 0.5) * 0.015;
-        }
-        // Kedip tiap 2-5 detik.
-        let now = performance.now() / 1000;
-        if (now >= S3.nextBlink) {
-            s3expr("blink", 1);
-            S3.blinkUntil = now + 0.15;
-            S3.nextBlink = now + 2 + Math.random() * 3;
-        }
-        if (S3.blinkUntil && now >= S3.blinkUntil) {
-            s3expr("blink", 0);
-            S3.blinkUntil = 0;
-        }
-        // v2.8.8: selama sentuhan yang bikin blush, mata tetap merem
-        // (tahan di tiap frame supaya kedip otomatis tidak membukanya).
-        if (S3.touchActive && (S3.touchKind === "head" || S3.touchKind === "face")) s3expr("blink", 1);
-        // v2.8: animasi reaksi sentuhan, lalu kembali ke ekspresi mood chat.
-        if (S3.touchActive) {
-            if (now >= S3.touchUntil) {
-                S3.touchActive = false;
-                vrm.scene.position.y = 0;
-                if (neck) neck.rotation.x = 0;
-                applyMood3D();
-            } else {
-                let p = 1 - (S3.touchUntil - now) / 1.8;
-                let w = Math.sin(Math.min(Math.max(p, 0), 1) * Math.PI);
-                if (S3.touchKind === "head") {
-                    if (neck) { neck.rotation.z += 0.12 * w; neck.rotation.x = -0.06 * w; }
-                } else {
-                    if (spine) spine.rotation.x += 0.05 * w;
-                    vrm.scene.position.y = 0.015 * w;
-                }
-            }
-        }
-        // v2.8.2: pipi merah memudar masuk, lalu hilang setelah ~3,5 detik.
-        if (S3.blushMats && S3.blushMats.length) {
-            let target = (S3.blushUntil && now < S3.blushUntil) ? 0.6 : 0;
-            S3.blush += (target - S3.blush) * Math.min(1, dt * 8);
-            if (S3.blush < 0.01) S3.blush = 0;
-            S3.blushMats.forEach(function (m) { m.opacity = S3.blush; });
-        }
-        // v2.11: animasi masuk panggung, lalu gerak bebas (v2.10).
-        s3entranceTick(now);
-        s3gestureTick(now);
-        s3microTick(now, dt, t); // v2.14: micro-motion terus-menerus (drift + weight-shift)
-        // Gerak bibir saat Rin bersuara (simulasi, bukan dari audio).
-        if (S3.speaking) {
-            if (now >= S3.mouthUntil) {
-                let shapes = ["aa", "ih", "ou", "ee", "oh"];
-                let s = shapes[Math.floor(Math.random() * shapes.length)];
-                s3mouth(s, 0.5 + Math.random() * 0.4);
-                S3.mouthUntil = now + 0.09;
-            }
-        } else if (S3.touchActive && (S3.touchKind === "head" || S3.touchKind === "face")) {
-            // v2.8.8: mulut manyun (U) saat blush, ala referensi.
-            s3mouth("ou", 0.7);
-        } else if (S3.touchActive) {
-            // v2.8.1: mulut terbuka (O) supaya muka kaget jelas kelihatan.
-            s3mouth("oh", 0.7);
-        } else {
-            s3mouth("", 0);
-        }
-        // v2.17: vrm.update() di three-vrm 3.3.4 sudah menjalankan
-        // springBoneManager.update() di dalamnya - baris ganda di sini
-        // membuat pegas dihitung 2x per frame, jadi rambut cepat sekali
-        // kembali diam dan terlihat kaku saat digeser.
-        vrm.update(dt);
-        S3.renderer.render(S3.scene, S3.camera);
-        } catch (e) {
-            // v2.5.1: jangan diam-diam membeku — tampilkan error sekali.
-            if (!S3.loopError) {
-                S3.loopError = true;
-                s3status("Animasi 3D berhenti: " + (e && e.message ? e.message : e));
-            }
-        }
-    };
-    tick();
+    if (!S3.ready || !S3.open || !S3.app) return;
+    try { S3.app.start(); } catch (e) {}
+    if (!S3.loopStarted) {
+        S3.loopStarted = true;
+        try { S3.app.ticker.add(s3tickL2D); } catch (e) {}
+    }
+    if (S3.entArmed) s3startEntranceL2D();
 }
 function stopStageLoop() {
-    if (S3.raf) cancelAnimationFrame(S3.raf);
-    S3.raf = 0;
-    if (S3.vrm) s3mouth("", 0);
+    S3.entActive = false;
+    if (S3.app) { try { S3.app.stop(); } catch (e) {} }
+    if (S3.model) { try { S3.model.alpha = 1; } catch (e) {} }
 }
 
 /* =================================================================

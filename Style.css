@@ -947,6 +947,14 @@ button:active {
     padding: 0 16px 16px;
 }
 
+/* v2.30: tulisan copyright Live2D (wajib tampil di panggung). */
+.stage3d-credit {
+    text-align: center;
+    font-size: 10px;
+    opacity: 0.5;
+    padding: 0 16px 12px;
+}
+
 /* v2.4-adegan */
 .scene-list {
     display: flex;

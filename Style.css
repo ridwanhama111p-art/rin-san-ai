@@ -1769,3 +1769,199 @@ button:active {
     margin: 0 0 12px;
     text-align: left;
 }
+
+/* v2.35: tema Pixel Art — semuanya jadi pixel, jangan ada yang kelewat.
+   Palet disampel dari gambar Rin pixel (indigo gelap rambut + pink Rin
+   + emas kayu ruang kelas). Font: Press Start 2P untuk judul/tombol/
+   label, VT323 untuk teks chat/input supaya tetap kebaca. */
+:root[data-theme="pixel"] {
+    --bg: #191233;
+    --surface: #251a42;
+    --primary: #d9628f;
+    --primary-dark: #b84c78;
+    --soft: #2f2350;
+    --soft-text: #f1d9e6;
+    --accent: #f2b25c;
+    --muted: #a898c8;
+    --border: #4a3670;
+    --text: #f5eefc;
+    --overlay: rgba(10, 6, 20, 0.7);
+}
+
+/* v2.35: wadah ikon statis (pengganti SVG inline di index.html) — semua tema. */
+.static-icon { display: inline-flex; vertical-align: middle; }
+.static-icon svg { display: block; }
+
+/* --- font pixel --- */
+[data-theme="pixel"] body { font-family: "VT323", monospace; }
+[data-theme="pixel"] input,
+[data-theme="pixel"] textarea { font-family: "VT323", monospace; font-size: 19px; }
+[data-theme="pixel"] button { font-family: "Press Start 2P", monospace; font-size: 9px; }
+[data-theme="pixel"] h1 { font-family: "Press Start 2P", monospace; font-size: 13px; letter-spacing: 0; }
+[data-theme="pixel"] .sidebar-title,
+[data-theme="pixel"] .theme-title,
+[data-theme="pixel"] .glass-title,
+[data-theme="pixel"] .p-title,
+[data-theme="pixel"] .settings-header .sidebar-title,
+[data-theme="pixel"] .strip-name { font-family: "Press Start 2P", monospace; font-size: 10px; line-height: 1.6; }
+[data-theme="pixel"] .subtitle { font-family: "VT323", monospace; font-size: 17px; }
+[data-theme="pixel"] .message-content { font-family: "VT323", monospace; font-size: 19px; line-height: 1.5; }
+[data-theme="pixel"] .message-name,
+[data-theme="pixel"] .message-time,
+[data-theme="pixel"] .copy-btn,
+[data-theme="pixel"] .msg-act,
+[data-theme="pixel"] .p-chip,
+[data-theme="pixel"] .strip-tag { font-family: "Press Start 2P", monospace; font-size: 8px; }
+[data-theme="pixel"] #sendBtn,
+[data-theme="pixel"] .new-chat-btn { font-size: 10px; }
+[data-theme="pixel"] .toast { font-family: "Press Start 2P", monospace; font-size: 10px; line-height: 1.7; }
+[data-theme="pixel"] .persona-chip,
+[data-theme="pixel"] .scene-name { font-family: "Press Start 2P", monospace; font-size: 9px; }
+[data-theme="pixel"] .scene-desc,
+[data-theme="pixel"] .p-text,
+[data-theme="pixel"] .p-sub,
+[data-theme="pixel"] .p-list,
+[data-theme="pixel"] .menu-preview,
+[data-theme="pixel"] .confirm-card p,
+[data-theme="pixel"] .memory-item,
+[data-theme="pixel"] .memory-empty,
+[data-theme="pixel"] .backup-note,
+[data-theme="pixel"] .profile-hint,
+[data-theme="pixel"] .glass-text,
+[data-theme="pixel"] .profile-mood,
+[data-theme="pixel"] .zoom-label,
+[data-theme="pixel"] .msg-search-count { font-family: "VT323", monospace; font-size: 18px; }
+[data-theme="pixel"] .p-row span:first-child { font-family: "Press Start 2P", monospace; font-size: 8px; }
+[data-theme="pixel"] .p-row span:last-child { font-family: "VT323", monospace; font-size: 18px; }
+[data-theme="pixel"] .voice-dur { font-family: "VT323", monospace; font-size: 17px; }
+[data-theme="pixel"] .settings-panel { font-family: "VT323", monospace; font-size: 18px; }
+[data-theme="pixel"] .acc-head { font-size: 10px; }
+[data-theme="pixel"] .chat-item-title { font-family: "VT323", monospace; font-size: 17px; }
+
+/* --- sudut 0 di mana-mana (tema pixel) --- */
+[data-theme="pixel"] * { border-radius: 0 !important; }
+
+/* --- gambar Rin pixel: tajam + ganti sumber (hanya tema pixel) --- */
+[data-theme="pixel"] .sprite,
+[data-theme="pixel"] .avatar,
+[data-theme="pixel"] .header-avatar,
+[data-theme="pixel"] .profile-photo,
+[data-theme="pixel"] .p-tile,
+[data-theme="pixel"] .zoom-img,
+[data-theme="pixel"] .message-img { image-rendering: pixelated; }
+[data-theme="pixel"] .sprite { background-image: url("rin-pixel-sheet.jpg"), url("rin-pixel-full.jpg"); }
+[data-theme="pixel"] .p-tile,
+[data-theme="pixel"] .zoom-img { background-image: url("rin-pixel-sheet.jpg"); }
+
+/* --- header + sidebar --- */
+[data-theme="pixel"] .chat-header { border-bottom: 3px solid var(--border); }
+[data-theme="pixel"] .header-avatar,
+[data-theme="pixel"] .avatar { border: 3px solid var(--border); box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .sidebar { border-right: 3px solid var(--border); }
+[data-theme="pixel"] .chat-item { border: 2px solid transparent; }
+[data-theme="pixel"] .chat-item.active { border: 3px solid var(--primary); }
+[data-theme="pixel"] .theme-dot { border: 2px solid #000000; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .theme-dot.active { outline: 3px solid var(--accent); outline-offset: 1px; }
+[data-theme="pixel"] .chat-search-input { border: 3px solid var(--border); }
+
+/* --- bubble chat + grid pixel di latar pesan --- */
+[data-theme="pixel"] #messages { background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px); background-size: 16px 16px; }
+[data-theme="pixel"] .message-bubble { border: 3px solid var(--border); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .user .message-bubble { background: var(--primary); color: #2b0f1e; }
+[data-theme="pixel"] .rin .message-bubble { background: var(--surface); }
+[data-theme="pixel"] .message.search-hit .message-bubble { outline: 3px solid var(--accent); }
+[data-theme="pixel"] .message.search-current .message-bubble { outline: 3px solid var(--primary); }
+[data-theme="pixel"] .typing-dot { width: 8px; height: 8px; }
+[data-theme="pixel"] .message-img { border: 3px solid var(--border); }
+
+/* --- tombol + input --- */
+[data-theme="pixel"] .menu-btn,
+[data-theme="pixel"] .settings-btn,
+[data-theme="pixel"] .attach-btn,
+[data-theme="pixel"] .mic-btn,
+[data-theme="pixel"] #sendBtn,
+[data-theme="pixel"] .new-chat-btn,
+[data-theme="pixel"] .acc-save,
+[data-theme="pixel"] .confirm-actions button,
+[data-theme="pixel"] .copy-btn,
+[data-theme="pixel"] .msg-act,
+[data-theme="pixel"] .memory-toggle,
+[data-theme="pixel"] .msg-search-btn,
+[data-theme="pixel"] .chat-item-del,
+[data-theme="pixel"] .settings-close,
+[data-theme="pixel"] .profile-back,
+[data-theme="pixel"] .memory-del,
+[data-theme="pixel"] .memory-add,
+[data-theme="pixel"] .preview-remove { border: 3px solid var(--border); box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .menu-btn:active,
+[data-theme="pixel"] .settings-btn:active,
+[data-theme="pixel"] .attach-btn:active,
+[data-theme="pixel"] .mic-btn:active,
+[data-theme="pixel"] #sendBtn:active,
+[data-theme="pixel"] .new-chat-btn:active,
+[data-theme="pixel"] .acc-save:active,
+[data-theme="pixel"] .confirm-actions button:active,
+[data-theme="pixel"] .copy-btn:active,
+[data-theme="pixel"] .msg-act:active,
+[data-theme="pixel"] .memory-toggle:active,
+[data-theme="pixel"] .msg-search-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .input-area { border-top: 3px solid var(--border); }
+[data-theme="pixel"] .input-area input[type="text"],
+[data-theme="pixel"] #userInput { border: 3px solid var(--border); background: var(--surface); }
+[data-theme="pixel"] #sendBtn { background: var(--primary); color: #2b0f1e; }
+[data-theme="pixel"] .memory-toggle.on,
+[data-theme="pixel"] #voiceToggle.on { background: var(--primary); color: #2b0f1e; }
+[data-theme="pixel"] .speak-btn.speaking { outline: 2px solid var(--accent); }
+
+/* --- slider (kecepatan + ekspresif) --- */
+[data-theme="pixel"] input[type="range"] { -webkit-appearance: none; appearance: none; height: 8px; background: var(--border); border: 2px solid #000000; outline: none; }
+[data-theme="pixel"] input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; background: var(--primary); border: 2px solid #000000; border-radius: 0; cursor: pointer; }
+[data-theme="pixel"] input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; background: var(--primary); border: 2px solid #000000; border-radius: 0; cursor: pointer; }
+
+/* --- panel pengaturan + adegan + persona + ingatan --- */
+[data-theme="pixel"] .settings-panel { border: 3px solid var(--border); box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .acc-head { border: 3px solid var(--border); }
+[data-theme="pixel"] .acc-body { border: 3px solid var(--border); border-top: none; }
+[data-theme="pixel"] .persona-chip { border: 2px solid var(--border); }
+[data-theme="pixel"] .persona-chip.active { background: var(--primary); color: #2b0f1e; }
+[data-theme="pixel"] .scene-btn { border: 3px solid var(--border); box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .scene-btn.active { background: var(--primary); color: #2b0f1e; border-color: #000000; }
+[data-theme="pixel"] .scene-btn.active .scene-desc { color: #2b0f1e; }
+[data-theme="pixel"] .persona-input { border: 3px solid var(--border); background: var(--surface); }
+[data-theme="pixel"] .memory-item { border: 2px solid var(--border); }
+
+/* --- dialog konfirmasi + menu pesan + toast --- */
+[data-theme="pixel"] .confirm-card { border: 3px solid var(--border); box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .toast { border: 3px solid var(--border); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45); background: var(--surface); }
+[data-theme="pixel"] .rename-input { border: 3px solid var(--border); background: var(--surface); }
+
+/* --- popup lampiran (Kamera/Galeri) + pratinjau --- */
+[data-theme="pixel"] .attach-pop { border: 3px solid var(--border); box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .attach-item { border: 2px solid var(--border); }
+[data-theme="pixel"] .preview-bar { border: 3px solid var(--border); }
+[data-theme="pixel"] .preview-bar img { border: 2px solid var(--border); }
+
+/* --- voice player --- */
+[data-theme="pixel"] .voice-player { border: 3px solid var(--border); background: rgba(0, 0, 0, 0.25); box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4); }
+[data-theme="pixel"] .voice-bar { width: 4px; background: var(--accent); }
+[data-theme="pixel"] .voice-play { border: 2px solid var(--border); }
+
+/* --- pencarian pesan --- */
+[data-theme="pixel"] .msg-search-bar { border: 3px solid var(--border); background: var(--surface); }
+[data-theme="pixel"] .msg-search-input { border: 3px solid var(--border); background: var(--bg); }
+
+/* --- halaman profil --- */
+[data-theme="pixel"] .profile-hero { border-bottom: 3px solid var(--border); }
+[data-theme="pixel"] .profile-hero::after { background: linear-gradient(transparent 55%, rgba(0, 0, 0, 0.55) 55%); }
+[data-theme="pixel"] .profile-photo { border-right: 3px solid var(--border); }
+[data-theme="pixel"] .p-card { border: 3px solid var(--border); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .p-tile { border: 3px solid var(--border); }
+[data-theme="pixel"] .p-chip { border: 2px solid var(--border); }
+[data-theme="pixel"] .profile-strip { border-top: 3px solid var(--border); border-bottom: 3px solid var(--border); }
+[data-theme="pixel"] .face-zoom { border: 3px solid var(--border); }
+
+/* --- scrollbar --- */
+[data-theme="pixel"] ::-webkit-scrollbar { width: 12px; height: 12px; }
+[data-theme="pixel"] ::-webkit-scrollbar-track { background: var(--bg); }
+[data-theme="pixel"] ::-webkit-scrollbar-thumb { background: var(--primary); border: 2px solid var(--bg); }
+[data-theme="pixel"] * { scrollbar-width: auto; scrollbar-color: var(--primary) var(--bg); }

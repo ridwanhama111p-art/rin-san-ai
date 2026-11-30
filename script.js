@@ -611,10 +611,12 @@ function renderChat() {
             changed = true;
         }
         let face = m.mood || "santai";
+        // v2.34: pesan lama tanpa field voice dianggap teks biasa (tanpa
+        // player/tombol speaker); hanya voice:true yang dapat keduanya.
         if (m.img) {
-            addMessage(m.name, m.caption || "", m.type, m.time, m.img, false, m.id, face);
+            addMessage(m.name, m.caption || "", m.type, m.time, m.img, false, m.id, face, m.voice === true);
         } else {
-            addMessage(m.name, m.text, m.type, m.time, null, false, m.id, face);
+            addMessage(m.name, m.text, m.type, m.time, null, false, m.id, face, m.voice === true);
         }
         history.push({
             role: m.type === "user" ? "user" : "assistant",
@@ -826,7 +828,7 @@ function loadTheme() {
    8. Pesan di layar
    ================================================================ */
 
-function addMessage(name, text, type, savedTime, imgSrc, animate, msgId, mood) {
+function addMessage(name, text, type, savedTime, imgSrc, animate, msgId, mood, hasVoice) {
     let messages = $("messages");
 
     let row = document.createElement("div");
@@ -873,7 +875,9 @@ function addMessage(name, text, type, savedTime, imgSrc, animate, msgId, mood) {
     }
 
     // v2.12: player pesan suara ala WhatsApp di dalam bubble balasan Rin
-    if (type === "rin" && text) {
+    // v2.34: hanya balasan yang memang bersuara (hasVoice) yang dapat
+    // player; balasan teks biasa tampil polos tanpa player.
+    if (type === "rin" && text && hasVoice) {
         bubble.appendChild(buildVoicePlayer(text, msgId));
         // v2.32: kalau suara pesan ini sudah ada (di-cache), tampilkan
         // hanya sebagai voice bubble — teks disembunyikan via CSS (tetap
@@ -902,15 +906,19 @@ function addMessage(name, text, type, savedTime, imgSrc, animate, msgId, mood) {
         };
         footer.appendChild(copyBtn);
 
-        // v2: tombol speaker — putar sekali balasan ini (jalan walau toggle mati)
-        let speakBtn = document.createElement("button");
-        speakBtn.className = "copy-btn msg-act speak-btn";
-        speakBtn.innerHTML = icon("speaker");
-        speakBtn.dataset.msgId = msgId || "";
-        speakBtn.onclick = function () {
-            speakRin(text, msgId);
-        };
-        footer.appendChild(speakBtn);
+        // v2.34: tombol speaker hanya ada di balasan bersuara; balasan
+        // teks biasa tidak punya cara memutar suara sama sekali.
+        if (hasVoice) {
+            // v2: tombol speaker — putar sekali balasan ini (jalan walau toggle mati)
+            let speakBtn = document.createElement("button");
+            speakBtn.className = "copy-btn msg-act speak-btn";
+            speakBtn.innerHTML = icon("speaker");
+            speakBtn.dataset.msgId = msgId || "";
+            speakBtn.onclick = function () {
+                speakRin(text, msgId);
+            };
+            footer.appendChild(speakBtn);
+        }
     }
 
     body.appendChild(sender);
@@ -1280,8 +1288,11 @@ async function sendMessage() {
 
         typing.remove();
 
+        // v2.34: undian auto-speak dihitung SEKALI sebelum render, supaya
+        // hasil undian yang sama dipakai untuk player/tombol + pemutaran.
+        let willSpeak = ok && shouldSpeak();
         let rinId = ok ? newId() : null;
-        let rinRow = addMessage("Rin-san", reply, "rin", null, null, true, rinId, chat.mood);
+        let rinRow = addMessage("Rin-san", reply, "rin", null, null, true, rinId, chat.mood, willSpeak);
 
         if (ok) {
             chat.messages.push({
@@ -1290,6 +1301,7 @@ async function sendMessage() {
                 text: reply,
                 mood: chat.mood,
                 type: "rin",
+                voice: willSpeak,
                 time: rinRow.querySelector(".message-time").textContent
             });
         }
@@ -1301,7 +1313,8 @@ async function sendMessage() {
 
         // v2.33: bacakan balasan baru otomatis kalau modenya "selalu",
         // atau "acak" dan undian 50/50 kena (shouldSpeak); "mati" diam.
-        if (ok && shouldSpeak()) speakRin(reply, rinId);
+        // v2.34: pakai hasil undian yang sama (willSpeak), jangan undi lagi.
+        if (willSpeak) speakRin(reply, rinId);
     } finally {
         replyController = null;
         sending = false;
@@ -2804,6 +2817,16 @@ function bubbleForMsg(msgId) {
 function syncVoiceOnly(msgId) {
     let bubble = bubbleForMsg(msgId);
     if (!bubble) return;
+    // v2.34: teks hanya disembunyikan untuk pesan yang memang bersuara.
+    // Pesan teks biasa (voice bukan true) tidak pernah jadi voice-only,
+    // walau sempat diputar sekali — teksnya harus tetap terlihat.
+    // Pesan yang tidak ditemukan di store (render langsung) memakai
+    // perilaku lama (ikut ketersediaan suara di cache).
+    let m = msgId ? findMsg(msgId) : null;
+    if (m && m.voice !== true) {
+        bubble.classList.remove("voice-only");
+        return;
+    }
     bubble.classList.toggle("voice-only", !!(msgId && voiceCache[msgId]));
 }
 function voiceCachePut(msgId, entry) {

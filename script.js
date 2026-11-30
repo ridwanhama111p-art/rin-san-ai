@@ -1693,7 +1693,6 @@ function updateHeaderMood(animate) {
     if (sub) {
         sub.textContent = (chat && chat.mood) ? "Suasana hati: " + faceInfo(mood).label : "semoga suka";
     }
-    applyMood3D(); // v2.5: ekspresi 3D ikut mood
 }
 function pCard(title) {
     let c = document.createElement("div");
@@ -1790,13 +1789,6 @@ function renderProfile() {
         body.appendChild(habits);
     }
 
-    // v2.7: tombol panggung di bawah Kebiasaan (paling bawah profil).
-    // v2.30: label jadi "Rin L2D" (model Live2D Hiyori).
-    let btn3d = document.createElement("button");
-    btn3d.className = "profile-3d-btn";
-    btn3d.innerHTML = icon("video") + " Rin L2D";
-    btn3d.onclick = openStage3D;
-    body.appendChild(btn3d);
 }
 function openProfile() {
     renderProfile();
@@ -2508,9 +2500,8 @@ function speakRinGoogle(clean, msgId, eff) {
     if (v) u.voice = v;
     speakingMsgId = msgId || null;
     markSpeakingButtons();
-    u.onstart = function () { setSpeaking3D(true); startVoiceProgress(); }; // v2.5: bibir 3D ikut bicara
+    u.onstart = function () { startVoiceProgress(); };
     u.onend = function () {
-        setSpeaking3D(false);
         stopVoiceProgress();
         if (speakingMsgId === msgId) {
             speakingMsgId = null;
@@ -2518,7 +2509,6 @@ function speakRinGoogle(clean, msgId, eff) {
         }
     };
     u.onerror = function () {
-        setSpeaking3D(false);
         stopVoiceProgress();
         if (speakingMsgId === msgId) {
             speakingMsgId = null;
@@ -2528,7 +2518,6 @@ function speakRinGoogle(clean, msgId, eff) {
     try {
         speechSynthesis.speak(u);
     } catch (e) {
-        setSpeaking3D(false);
         stopVoiceProgress();
         speakingMsgId = null;
         markSpeakingButtons();
@@ -2536,7 +2525,6 @@ function speakRinGoogle(clean, msgId, eff) {
 }
 function stopSpeaking() {
     speakSeq++; // batalkan fetch /tts yang masih jalan
-    setSpeaking3D(false); // v2.5: bibir 3D berhenti
     stopVoiceProgress(); // v2.12: hentikan animasi progres player
     if (rinAudio) {
         try { rinAudio.pause(); } catch (e) {}
@@ -2777,16 +2765,14 @@ async function playVoiceAudio(audio, url, clean, msgId, seq, eff, keepUrl) {
     rinAudio = audio;
     speakingMsgId = msgId || null;
     markSpeakingButtons();
-    audio.onplay = function () { setSpeaking3D(true); startVoiceProgress(); }; // v2.5: bibir 3D ikut bicara
+    audio.onplay = function () { startVoiceProgress(); };
     audio.onended = function () {
-        setSpeaking3D(false);
         stopVoiceProgress();
         if (!keepUrl) { try { URL.revokeObjectURL(url); } catch (e) {} }
         if (rinAudio === audio) rinAudio = null;
         if (speakingMsgId === msgId) { speakingMsgId = null; markSpeakingButtons(); }
     };
     audio.onerror = function () {
-        setSpeaking3D(false);
         stopVoiceProgress();
         if (!keepUrl) { try { URL.revokeObjectURL(url); } catch (e) {} }
         if (rinAudio === audio) rinAudio = null;
@@ -2917,356 +2903,6 @@ on("fileInput", "change", async function () {
         removeImage();
     }
 });
-
-/* =================================================================
-   18. Rin L2D (v2.30) — model Live2D Hiyori di panggung
-   ================================================================
-   Menggantikan viewer 3D lama. Model sample resmi Live2D "Hiyori
-   Momose" dimuat malas dari CDN hanya saat panggung pertama dibuka,
-   jadi chat biasa tidak melambat. File model (.moc3, .model3.json,
-   tekstur) dan Cubism Core TIDAK PERNAH masuk repo — lisensi
-   Live2D melarang redistribusi; semuanya dimuat lewat CDN saat
-   runtime. Hiyori tidak boleh diubah desainnya (tanpa recolor,
-   tanpa ganti nama) — model dipakai apa adanya. Tulisan copyright
-   Live2D wajib tampil di dalam panggung (index.html).
-   Runtime: PIXI.js 7 + pixi-live2d-display 0.4.0 (paket cubism4) +
-   Cubism Core dari CDN Live2D.
-   Mood 12 Rin dipetakan ke PARAMETER model (model ini tidak punya
-   file ekspresi .exp3.json): blush, senyum mata, bentuk mulut, alis.
-   Kedip, napas, dan fisika rambut jalan otomatis dari framework.
-   Motion Idle acak diputar otomatis oleh MotionManager; ketuk model
-   memainkan motion TapBody (m04). Lip-sync: simulasi seperti dulu
-   (bukan dari audio) — ParamMouthOpenY berubah acak tiap ~90 ms
-   selama Rin bersuara.
-   Override parameter (mood + lip-sync) dipasang di event
-   beforeModelUpdate — setelah motion/kedip/fisika, sebelum model
-   digambar — supaya tidak ditimpa motion. Render hanya jalan saat
-   panggung terbuka (hemat baterai). */
-
-var L2D_MODEL_URL = "https://cdn.jsdelivr.net/gh/Live2D/CubismWebSamples@b1de66b0b1f1cb881d95fb6158622aeb6a2827bd/Samples/Resources/Hiyori/Hiyori.model3.json";
-var L2D_CORE_URL = "https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js";
-var L2D_PIXI_URL = "https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js";
-var L2D_LIVE2D_URL = "https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js";
-
-// v2.30: 12 mood Rin -> parameter Hiyori (nilai target; di-lerp pelan
-// di s3applyOverrides). ParamEyeLOpen/ROpen HANYA dipakai untuk
-// ngantuk — kalau dipasang tiap frame, kedip otomatis dari motion
-// ikut ketimpa.
-var MOOD_L2D_PARAMS = {
-    senang: { ParamEyeLSmile: 1, ParamEyeRSmile: 1, ParamMouthForm: 1, ParamBrowLY: 0.15, ParamBrowRY: 0.15 },
-    kesal: { ParamBrowLAngle: -0.8, ParamBrowRAngle: -0.8, ParamMouthForm: -0.6 },
-    santai: { ParamEyeLSmile: 0.25, ParamEyeRSmile: 0.25, ParamMouthForm: 0.3 },
-    dingin: { ParamBrowLY: 0.1, ParamBrowRY: 0.1 },
-    malu: { ParamCheek: 1, ParamEyeLSmile: 0.5, ParamEyeRSmile: 0.5, ParamBrowLAngle: 0.5, ParamBrowRAngle: 0.5, ParamMouthForm: -0.3 },
-    ngambek: { ParamMouthForm: -1, ParamBrowLAngle: -0.6, ParamBrowRAngle: -0.6, ParamCheek: 0.3 },
-    ngantuk: { ParamEyeLOpen: 0.35, ParamEyeROpen: 0.35, ParamBrowLY: -0.4, ParamBrowRY: -0.4 },
-    salting: { ParamCheek: 1, ParamBrowLAngle: 0.8, ParamBrowRAngle: 0.8, ParamEyeLSmile: 0.3, ParamEyeRSmile: 0.3, ParamMouthForm: 0.2 },
-    bingung: { ParamBrowLAngle: 0.6, ParamBrowRAngle: -0.2, ParamBrowLY: 0.2, ParamBrowRY: -0.1, ParamMouthForm: -0.2 },
-    panik: { ParamBrowLAngle: 1, ParamBrowRAngle: 1, ParamBrowLY: 0.3, ParamBrowRY: 0.3, ParamMouthForm: -0.4, ParamCheek: 0.2 },
-    serius: { ParamBrowLAngle: -0.4, ParamBrowRAngle: -0.4 },
-    jahil: { ParamEyeLSmile: 0.7, ParamEyeRSmile: 0.7, ParamMouthForm: 0.8, ParamBrowLAngle: -0.3, ParamBrowRAngle: -0.3 }
-};
-// Semua parameter yang pernah dipakai mood/sentuhan — dipakai untuk
-// mengembalikan ke netral (0) saat mood tidak menyebutkannya.
-var MOOD_L2D_ALL_PARAMS = ["ParamCheek", "ParamEyeLSmile", "ParamEyeRSmile", "ParamEyeLOpen", "ParamEyeROpen", "ParamMouthForm", "ParamBrowLY", "ParamBrowRY", "ParamBrowLAngle", "ParamBrowRAngle"];
-// v2.30: ketuk model (hit area "Body" satu-satunya) — kalimat kaget
-// ala Rin + alis terangkat. Motion TapBody (m04) ikut dimainkan.
-var TOUCH_L2D_LINES = ["H-hei! Jangan sentuh sembarangan!", "A-apa yang kamu lakukan?!"];
-var TOUCH_L2D_PARAMS = { ParamBrowLAngle: 0.8, ParamBrowRAngle: 0.8, ParamBrowLY: 0.3, ParamBrowRY: 0.3, ParamMouthForm: -0.2 };
-
-var S3 = {
-    open: false,
-    ready: false,      // model Live2D berhasil dimuat
-    loading: false,
-    model: null,       // PIXI.live2d.Live2DModel (Hiyori)
-    app: null,         // PIXI.Application
-    speaking: false,
-    baseW: 0, baseH: 0, baseY: 0, // ukuran dasar model (untuk fit ke panggung)
-    moodTargets: null, // target parameter mood aktif
-    moodCur: null,     // nilai parameter saat ini (di-lerp menuju target)
-    mouthUntil: 0, mouthTarget: 0, mouthValue: 0,
-    touchUntil: 0, touchActive: false,
-    entArmed: false, entActive: false, entT0: 0, entDur: 0.9,
-    loopStarted: false, resizeBound: false
-};
-function s3el(id) { return (typeof document !== "undefined") ? document.getElementById(id) : null; }
-function s3status(text) {
-    let el = s3el("stage3dStatus");
-    if (el) el.textContent = text || "";
-}
-function s3now() {
-    try { return (typeof performance !== "undefined" && performance.now) ? performance.now() / 1000 : 0; } catch (e) { return 0; }
-}
-function s3easeInOut(p) {
-    p = Math.min(Math.max(p, 0), 1);
-    return p * p * (3 - 2 * p);
-}
-function s3clamp01(v) { return Math.min(Math.max(v, 0), 1); }
-// v2.30: nama fungsi dipertahankan (setSpeaking3D) supaya hook TTS
-// yang sudah ada (speakRin, playVoiceAudio) tidak perlu diubah.
-function setSpeaking3D(on) {
-    S3.speaking = !!on;
-    if (!on) { S3.mouthTarget = 0; }
-}
-function s3setParam(id, value) {
-    try {
-        if (!S3.model || !S3.model.internalModel || !S3.model.internalModel.coreModel) return;
-        S3.model.internalModel.coreModel.setParameterValueById(id, value);
-    } catch (e) {}
-}
-function s3getParam(id) {
-    try {
-        if (!S3.model || !S3.model.internalModel || !S3.model.internalModel.coreModel) return 0;
-        let v = S3.model.internalModel.coreModel.getParameterValueById(id);
-        return (typeof v === "number" && !isNaN(v)) ? v : 0;
-    } catch (e) { return 0; }
-}
-function applyMood3D() {
-    let chat = (typeof getActive === "function") ? getActive() : null;
-    let mood = (chat && chat.mood) || "santai";
-    let label = s3el("stage3dMood");
-    if (label) {
-        try { label.textContent = "Suasana hati: " + faceInfo(mood).label; } catch (e) {}
-    }
-    S3.moodTargets = MOOD_L2D_PARAMS[mood] || {};
-    S3.moodCur = null; // lerp mulai dari nilai model saat ini
-}
-function openStage3D() {
-    let stage = s3el("stage3d");
-    if (!stage) return;
-    stage.classList.add("show");
-    S3.open = true;
-    S3.entArmed = true; S3.entActive = false;
-    toggleSidebar(false);
-    applyMood3D();
-    if (!S3.ready && !S3.loading) ensureStage3D();
-    else if (S3.ready) { startStageLoop(); }
-}
-function closeStage3D() {
-    S3.open = false;
-    S3.entActive = false;
-    S3.touchActive = false;
-    S3.moodCur = null;
-    try {
-        if (S3.model && S3.model.internalModel && S3.model.internalModel.motionManager) {
-            S3.model.internalModel.motionManager.stopAllMotions();
-        }
-    } catch (e) {}
-    stopStageLoop();
-    let stage = s3el("stage3d");
-    if (stage) stage.classList.remove("show");
-}
-function s3say(text) {
-    let el = s3el("stage3dTouch");
-    if (!el) return;
-    el.textContent = text || "";
-    el.classList.add("show");
-    clearTimeout(s3say.timer);
-    clearTimeout(s3say.timer2);
-    s3say.timer = setTimeout(function () {
-        el.classList.remove("show");
-        // v2.8.1: kosongkan teks setelah memudar, supaya gelembung
-        // (in-flow) tidak menyisakan ruang kosong di atas model.
-        s3say.timer2 = setTimeout(function () {
-            if (!el.classList.contains("show")) el.textContent = "";
-        }, 300);
-    }, 2500);
-}
-function loadScriptL2D(url) {
-    return new Promise(function (resolve, reject) {
-        if (typeof document === "undefined") { reject(new Error("document tidak tersedia")); return; }
-        let sc = document.createElement("script");
-        sc.src = url;
-        sc.async = true;
-        sc.onload = function () { resolve(); };
-        sc.onerror = function () { reject(new Error("gagal memuat " + url)); };
-        (document.head || document.body || document.documentElement).appendChild(sc);
-    });
-}
-// v2.30: pas-kan model ke panggung (skala + tengah). Ukuran dasar
-// diambil dari internalModel (originalWidth/Height) supaya resize
-// tidak menghitung dari ukuran yang sudah diskala.
-function s3fitModel() {
-    if (!S3.model || !S3.app) return;
-    let c = s3el("stage3dCanvas");
-    if (!c || !c.clientWidth || !c.clientHeight) return;
-    let w = c.clientWidth, h = c.clientHeight;
-    try {
-        S3.model.anchor.set(0.5, 0.5);
-        S3.model.position.set(w / 2, h * 0.52);
-        S3.baseY = h * 0.52;
-        let bw = S3.baseW, bh = S3.baseH;
-        if (bw && bh) {
-            let scale = Math.min(w / bw, h / bh) * 0.98;
-            S3.model.scale.set(scale);
-        }
-    } catch (e) {}
-}
-// v2.30: override parameter — dipanggil dari event beforeModelUpdate
-// (internalModel), yaitu SETELAH motion/kedip/fokus/napas/fisika dan
-// SEBELUM model digambar. Kalau dipasang dari ticker biasa, motion
-// (yang menganimasikan hampir semua parameter wajah) akan menimpanya.
-// loadParameters() di akhir update mengembalikan state pasca-motion,
-// jadi override di sini tidak menumpuk ke frame berikutnya.
-function s3applyOverrides() {
-    if (!S3.model || !S3.open) return;
-    let now = s3now();
-    if (S3.touchActive && now >= S3.touchUntil) S3.touchActive = false;
-    let targets = S3.moodTargets || {};
-    let touch = S3.touchActive;
-    if (!S3.moodCur) S3.moodCur = {};
-    MOOD_L2D_ALL_PARAMS.forEach(function (id) {
-        let target = touch ? (TOUCH_L2D_PARAMS[id] !== undefined ? TOUCH_L2D_PARAMS[id] : 0)
-                           : (targets[id] !== undefined ? targets[id] : 0);
-        let cur = (S3.moodCur[id] !== undefined) ? S3.moodCur[id] : s3getParam(id);
-        let next = cur + (target - cur) * 0.25;
-        S3.moodCur[id] = next;
-        s3setParam(id, next);
-    });
-    // Lip-sync (simulasi, seperti dulu): mulut buka-tutup acak selama
-    // Rin bersuara; mulut terbuka saat kaget; tertutup kalau diam.
-    if (S3.speaking) {
-        if (now >= S3.mouthUntil) {
-            S3.mouthTarget = 0.35 + Math.random() * 0.55;
-            S3.mouthUntil = now + 0.09;
-        }
-    } else if (touch) {
-        S3.mouthTarget = 0.5;
-    } else {
-        S3.mouthTarget = 0;
-    }
-    S3.mouthValue += (S3.mouthTarget - S3.mouthValue) * 0.4;
-    s3setParam("ParamMouthOpenY", S3.mouthValue);
-}
-function s3playMotion(group, index, priority) {
-    if (!S3.model) return;
-    try {
-        let p = S3.model.motion(group, index, priority);
-        if (p && typeof p.catch === "function") p.catch(function () {});
-    } catch (e) {}
-}
-function handleTouchL2D(names) {
-    if (!S3.model || !S3.open || S3.entActive) return;
-    if (!names || names.indexOf("Body") === -1) return;
-    s3playMotion("TapBody", 0, 3); // prioritas FORCE: memotong Idle
-    let line = TOUCH_L2D_LINES[Math.floor(Math.random() * TOUCH_L2D_LINES.length)];
-    S3.touchActive = true;
-    S3.touchUntil = s3now() + 1.8;
-    s3say(line);
-    try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15); } catch (err) {}
-}
-// v2.30: entrance sederhana — fade-in + naik sedikit (~0,9 detik).
-// Bukan entrance lama (jalan/berputar/mengintip); model 2D cukup
-// muncul pelan. Dimainkan tiap kali panggung dibuka (begitu model siap).
-function s3startEntranceL2D() {
-    if (!S3.open || !S3.model || !S3.entArmed) return;
-    S3.entArmed = false;
-    S3.entActive = true;
-    S3.entT0 = s3now();
-    S3.baseY = S3.model.position.y;
-    try { S3.model.alpha = 0; } catch (e) {}
-}
-function s3entranceTickL2D(now) {
-    if (!S3.entActive || !S3.model) return;
-    let p = (now - S3.entT0) / (S3.entDur || 0.9);
-    if (p >= 1) {
-        S3.entActive = false;
-        try { S3.model.alpha = 1; S3.model.position.y = S3.baseY; } catch (e) {}
-        return;
-    }
-    let e = s3easeInOut(p);
-    try {
-        S3.model.alpha = e;
-        S3.model.position.y = S3.baseY + (1 - e) * 30;
-    } catch (err) {}
-}
-function s3tickL2D() {
-    if (!S3.open) return;
-    s3entranceTickL2D(s3now());
-}
-async function ensureStage3D() {
-    S3.loading = true;
-    s3status("Memuat Rin L2D…");
-    try {
-        if (typeof window === "undefined" || typeof window.WebGLRenderingContext === "undefined") {
-            throw new Error("WebGL tidak tersedia");
-        }
-        await loadScriptL2D(L2D_CORE_URL);
-        if (typeof window === "undefined" || !window.Live2DCubismCore) throw new Error("Cubism Core gagal dimuat");
-        await loadScriptL2D(L2D_PIXI_URL);
-        if (!window.PIXI) throw new Error("PIXI gagal dimuat");
-        await loadScriptL2D(L2D_LIVE2D_URL);
-        if (!window.PIXI.live2d || !window.PIXI.live2d.Live2DModel) throw new Error("pixi-live2d-display gagal dimuat");
-        let container = s3el("stage3dCanvas");
-        if (!container) throw new Error("wadah panggung tidak ada");
-        let app = new window.PIXI.Application({
-            width: container.clientWidth || 300,
-            height: container.clientHeight || 400,
-            transparent: true,
-            antialias: true,
-            resolution: Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2),
-            autoStart: false
-        });
-        container.innerHTML = "";
-        container.appendChild(app.view);
-        let model = await window.PIXI.live2d.Live2DModel.from(L2D_MODEL_URL, {
-            autoInteract: true,
-            motionPreload: "ALL"
-        });
-        if (!model) throw new Error("model gagal dimuat");
-        model.autoInteract = true; // tatap ikut pointer + ketuk (pasti aktif)
-        let im = model.internalModel;
-        S3.baseW = (im && im.originalWidth) || model.width || 0;
-        S3.baseH = (im && im.originalHeight) || model.height || 0;
-        app.stage.addChild(model);
-        S3.model = model; S3.app = app;
-        s3fitModel();
-        model.on("hit", handleTouchL2D);
-        if (im && typeof im.on === "function") {
-            im.on("beforeModelUpdate", s3applyOverrides);
-        } else {
-            // Cadangan kalau event tidak tersedia: override dari ticker
-            // (kalah melawan motion, tapi tidak crash).
-            try { app.ticker.add(s3applyOverrides); } catch (e) {}
-        }
-        if (!S3.resizeBound && typeof window !== "undefined" && window.addEventListener) {
-            S3.resizeBound = true;
-            window.addEventListener("resize", function () {
-                if (!S3.open || !S3.app || !S3.model) return;
-                let c = s3el("stage3dCanvas");
-                if (!c || !c.clientWidth || !c.clientHeight) return;
-                try {
-                    S3.app.renderer.resize(c.clientWidth, c.clientHeight);
-                    s3fitModel();
-                } catch (e) {}
-            });
-        }
-        S3.ready = true;
-        S3.loading = false;
-        s3status("");
-        applyMood3D();
-        s3playMotion("Idle"); // motion Idle acak pertama; MotionManager lanjut otomatis
-        startStageLoop();
-    } catch (e) {
-        S3.loading = false;
-        s3status("Rin L2D tidak bisa dimuat di perangkat ini. Coba lagi nanti ya.");
-        showToast("Hmph! Rin L2D gagal dimuat");
-    }
-}
-function startStageLoop() {
-    if (!S3.ready || !S3.open || !S3.app) return;
-    try { S3.app.start(); } catch (e) {}
-    if (!S3.loopStarted) {
-        S3.loopStarted = true;
-        try { S3.app.ticker.add(s3tickL2D); } catch (e) {}
-    }
-    if (S3.entArmed) s3startEntranceL2D();
-}
-function stopStageLoop() {
-    S3.entActive = false;
-    if (S3.app) { try { S3.app.stop(); } catch (e) {} }
-    if (S3.model) { try { S3.model.alpha = 1; } catch (e) {} }
-}
 
 /* =================================================================
    17. Init (sekali saja, di akhir file)

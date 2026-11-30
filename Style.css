@@ -1960,6 +1960,35 @@ button:active {
 [data-theme="pixel"] .profile-strip { border-top: 3px solid var(--border); border-bottom: 3px solid var(--border); }
 [data-theme="pixel"] .face-zoom { border: 3px solid var(--border); }
 
+
+/* --- v2.36: tombol bundar tetap bundar, cuma jadi pixel ---
+   Aturan radius 0 global di atas mengkotakkan semua tombol. Tombol
+   ikon yang bentuknya bundar di tema lain dikembalikan jadi lingkaran
+   — tapi lingkaran pixel: siluetnya clip-path polygon bertangga
+   (koordinat dikuantisasi ke grid 6.25%), BUKAN lingkaran mulus dan
+   BUKAN kotak. border dihapus (ikut terpotong clip-path) dan diganti
+   filter drop-shadow yang mengikuti siluet; box-shadow dimatikan
+   (ikut terpotong clip-path). Hanya tema pixel; tema lain tidak
+   tersentuh. Tombol persegi (Kirim, Obrolan baru, chip, dsb.) tetap
+   radius 0 seperti sebelumnya. Indikator dot aktif (outline emas)
+   tidak disentuh — outline tidak terpotong clip-path. */
+[data-theme="pixel"] .theme-dot,
+[data-theme="pixel"] .voice-play,
+[data-theme="pixel"] .profile-back,
+[data-theme="pixel"] .attach-ico,
+[data-theme="pixel"] .menu-btn,
+[data-theme="pixel"] .settings-btn,
+[data-theme="pixel"] .attach-btn,
+[data-theme="pixel"] .mic-btn,
+[data-theme="pixel"] .msg-search-btn { border-radius: 50% !important; border: 0; box-shadow: none; clip-path: polygon(50% 0%, 62.5% 0%, 68.75% 6.25%, 75% 6.25%, 87.5% 12.5%, 93.75% 25%, 93.75% 31.25%, 100% 37.5%, 100% 50%, 100% 62.5%, 93.75% 68.75%, 93.75% 75%, 87.5% 87.5%, 75% 93.75%, 68.75% 93.75%, 62.5% 100%, 50% 100%, 37.5% 100%, 31.25% 93.75%, 25% 93.75%, 12.5% 87.5%, 6.25% 75%, 6.25% 68.75%, 0% 62.5%, 0% 50%, 0% 37.5%, 6.25% 31.25%, 6.25% 25%, 12.5% 12.5%, 25% 6.25%, 31.25% 6.25%, 37.5% 0%); filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.45)); flex-shrink: 0; }
+/* v2.36: samakan geometri tombol ikon jadi bujur sangkar supaya
+   polygon persen di atas benar-benar lingkaran, bukan elips. */
+[data-theme="pixel"] .menu-btn,
+[data-theme="pixel"] .settings-btn { width: 40px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+[data-theme="pixel"] .attach-btn,
+[data-theme="pixel"] .mic-btn { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+[data-theme="pixel"] .msg-search-btn { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+
 /* --- scrollbar --- */
 [data-theme="pixel"] ::-webkit-scrollbar { width: 12px; height: 12px; }
 [data-theme="pixel"] ::-webkit-scrollbar-track { background: var(--bg); }

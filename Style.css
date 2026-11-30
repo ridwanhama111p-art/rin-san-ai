@@ -1965,7 +1965,9 @@ button:active {
    Aturan radius 0 global di atas mengkotakkan semua tombol. Tombol
    ikon yang bentuknya bundar di tema lain dikembalikan jadi lingkaran
    — tapi lingkaran pixel: siluetnya clip-path polygon bertangga
-   (koordinat dikuantisasi ke grid 6.25%), BUKAN lingkaran mulus dan
+   (koordinat dikuantisasi ke grid 12.5% — v2.37: dikasarkan dari
+   6.25% supaya tangga pixel kelihatan di ukuran normal),
+   BUKAN lingkaran mulus dan
    BUKAN kotak. border dihapus (ikut terpotong clip-path) dan diganti
    filter drop-shadow yang mengikuti siluet; box-shadow dimatikan
    (ikut terpotong clip-path). Hanya tema pixel; tema lain tidak
@@ -1980,7 +1982,7 @@ button:active {
 [data-theme="pixel"] .settings-btn,
 [data-theme="pixel"] .attach-btn,
 [data-theme="pixel"] .mic-btn,
-[data-theme="pixel"] .msg-search-btn { border-radius: 50% !important; border: 0; box-shadow: none; clip-path: polygon(50% 0%, 62.5% 0%, 68.75% 6.25%, 75% 6.25%, 87.5% 12.5%, 93.75% 25%, 93.75% 31.25%, 100% 37.5%, 100% 50%, 100% 62.5%, 93.75% 68.75%, 93.75% 75%, 87.5% 87.5%, 75% 93.75%, 68.75% 93.75%, 62.5% 100%, 50% 100%, 37.5% 100%, 31.25% 93.75%, 25% 93.75%, 12.5% 87.5%, 6.25% 75%, 6.25% 68.75%, 0% 62.5%, 0% 50%, 0% 37.5%, 6.25% 31.25%, 6.25% 25%, 12.5% 12.5%, 25% 6.25%, 31.25% 6.25%, 37.5% 0%); filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.45)); flex-shrink: 0; }
+[data-theme="pixel"] .msg-search-btn { border-radius: 50% !important; border: 0; box-shadow: none; clip-path: polygon(50% 0%, 62.5% 0%, 75% 12.5%, 87.5% 12.5%, 87.5% 25%, 100% 37.5%, 100% 50%, 100% 62.5%, 87.5% 75%, 87.5% 87.5%, 75% 87.5%, 62.5% 100%, 50% 100%, 37.5% 100%, 25% 87.5%, 12.5% 87.5%, 12.5% 75%, 0% 62.5%, 0% 50%, 0% 37.5%, 12.5% 25%, 12.5% 12.5%, 25% 12.5%, 37.5% 0%); filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.45)); flex-shrink: 0; }
 /* v2.36: samakan geometri tombol ikon jadi bujur sangkar supaya
    polygon persen di atas benar-benar lingkaran, bukan elips. */
 [data-theme="pixel"] .menu-btn,
@@ -1988,6 +1990,26 @@ button:active {
 [data-theme="pixel"] .attach-btn,
 [data-theme="pixel"] .mic-btn { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 [data-theme="pixel"] .msg-search-btn { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+
+
+/* --- v2.37: isi tombol bundar dibuat terang supaya tepi pixel kelihatan ---
+   Diagnosis v2.36: polygon pixel-circle memang diterapkan, tapi tepi
+   bertangganya tak terlihat pada tombol ikon karena isinya var(--soft)
+   #2f2350 nyaris sama gelapnya dengan latar --bg #191233 (kontras
+   1.26:1). Kini 7 tombol ikon non-dot di tema pixel diisi ungu terang
+   #7a5cc0 (kontras 3.50:1 vs --bg, 3.16:1 vs --surface; ikon
+   var(--soft-text) #f1d9e6 tetap terbaca 3.84:1). .voice-play tetap
+   pink var(--primary) #d9628f (5.18:1 vs --bg). .theme-dot tidak
+   disentuh (isinya sudah kontras). .mic-btn.recording tetap merah
+   #e5646e di tema pixel supaya indikator rekaman tidak hilang. */
+[data-theme="pixel"] .menu-btn,
+[data-theme="pixel"] .settings-btn,
+[data-theme="pixel"] .attach-btn,
+[data-theme="pixel"] .mic-btn,
+[data-theme="pixel"] .profile-back,
+[data-theme="pixel"] .attach-ico,
+[data-theme="pixel"] .msg-search-btn { background: #7a5cc0; }
+[data-theme="pixel"] .mic-btn.recording { background: #e5646e; }
 
 /* --- scrollbar --- */
 [data-theme="pixel"] ::-webkit-scrollbar { width: 12px; height: 12px; }

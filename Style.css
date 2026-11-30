@@ -235,6 +235,17 @@ body {
     display: block;
 }
 
+/* v2.32: pesan Rin yang punya suara tampil hanya sebagai voice bubble —
+   teks disembunyikan (tetap ada di DOM, jadi Salin + pencarian tetap
+   jalan); player naik rapat karena tidak ada teks di atasnya lagi. */
+.message-bubble.voice-only .message-content {
+    display: none;
+}
+
+.message-bubble.voice-only .voice-player {
+    margin-top: 0;
+}
+
 .message-img {
     display: block;
     width: 220px;

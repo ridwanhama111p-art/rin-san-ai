@@ -20,7 +20,9 @@ const PERSONA_KEY = "rinPersona";
 const MEMORY_KEY = "rinMemory";
 const MEMORY_ON_KEY = "rinMemoryOn";
 const MEMORY_MAX = 40;
-const VOICE_KEY = "rinVoiceOn"; // v2: suara Rin (TTS) otomatis, default mati
+const VOICE_KEY = "rinVoiceOn"; // v2: kunci lama (boolean) — v2.33 hanya dibaca saat migrasi
+const VOICE_MODE_KEY = "rinVoiceMode"; // v2.33: mode suara Rin ("mati"|"acak"|"selalu"), default "acak"
+const VOICE_MODES = ["mati", "acak", "selalu"]; // v2.33: urutan siklus tombol suara
 const SPEED_KEY = "rinVoiceSpeed"; // v2.9.1: kecepatan suara Rin, 0.7–1.2, default 1.0
 const SPEED_MIN = 0.7; // v2.9.1: batas ElevenLabs voice_settings.speed
 const SPEED_MAX = 1.2;
@@ -97,7 +99,7 @@ function setVoicePlayIcon(btn, state) {
     btn.innerHTML = icon(state === "pause" ? "pause" : "play");
 }
 
-let voiceOn = false; // v2: baca otomatis balasan Rin
+let voiceMode = "acak"; // v2.33: mode suara Rin — "mati" | "acak" | "selalu" (default "acak")
 let voiceSpeed = 1; // v2.9.1: kecepatan suara Rin (dikirim ke /tts; dipakai juga fallback Google)
 let voiceSpeedWrapEl = null; // v2.9.1: pembungkus slider kecepatan suara (dibangun sekali)
 let voiceStability = 0.5; // v2.9.2: ekspresif suara Rin (dikirim ke /tts; Google fallback tidak punya stability)
@@ -873,6 +875,10 @@ function addMessage(name, text, type, savedTime, imgSrc, animate, msgId, mood) {
     // v2.12: player pesan suara ala WhatsApp di dalam bubble balasan Rin
     if (type === "rin" && text) {
         bubble.appendChild(buildVoicePlayer(text, msgId));
+        // v2.32: kalau suara pesan ini sudah ada (di-cache), tampilkan
+        // hanya sebagai voice bubble — teks disembunyikan via CSS (tetap
+        // ada di DOM/data, jadi Salin + pencarian tetap jalan).
+        if (msgId && voiceCache[msgId]) bubble.classList.add("voice-only");
     }
 
     let time = document.createElement("span");
@@ -1293,8 +1299,9 @@ async function sendMessage() {
         renderList();
         updateHeaderMood(true);
 
-        // v2: kalau suara Rin aktif, bacakan balasan baru otomatis
-        if (ok && voiceOn) speakRin(reply, rinId);
+        // v2.33: bacakan balasan baru otomatis kalau modenya "selalu",
+        // atau "acak" dan undian 50/50 kena (shouldSpeak); "mati" diam.
+        if (ok && shouldSpeak()) speakRin(reply, rinId);
     } finally {
         replyController = null;
         sending = false;
@@ -2032,7 +2039,8 @@ function exportBackup() {
         rinMemory: memories,
         rinTheme: theme,
         rinMemoryOn: memoryOn,
-        rinVoiceOn: voiceOn
+        rinVoiceOn: voiceMode !== "mati",
+        rinVoiceMode: voiceMode
     };
     let blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     let url = URL.createObjectURL(blob);
@@ -2130,13 +2138,17 @@ function doImportBackup() {
             .slice(-MEMORY_MAX);
     }
     if (typeof data.rinMemoryOn === "boolean") memoryOn = data.rinMemoryOn;
-    if (typeof data.rinVoiceOn === "boolean") voiceOn = data.rinVoiceOn;
+    // v2.33: mode baru diutamakan; backup lama (boolean) dipetakan:
+    // true -> "acak", false -> "mati".
+    if (typeof data.rinVoiceMode === "string" && (data.rinVoiceMode === "mati" || data.rinVoiceMode === "acak" || data.rinVoiceMode === "selalu")) voiceMode = data.rinVoiceMode;
+    else if (typeof data.rinVoiceOn === "boolean") voiceMode = data.rinVoiceOn ? "acak" : "mati";
     let theme = (typeof data.rinTheme === "string" && data.rinTheme) ? data.rinTheme : null;
     try {
         saveStore();
         saveMemory();
         localStorage.setItem(PERSONA_KEY, JSON.stringify(persona));
-        localStorage.setItem(VOICE_KEY, voiceOn ? "1" : "0");
+        localStorage.setItem(VOICE_MODE_KEY, voiceMode);
+        localStorage.setItem(VOICE_KEY, voiceMode !== "mati" ? "1" : "0");
         if (theme) localStorage.setItem(THEME_KEY, theme);
     } catch (e) {}
     if (theme) setTheme(theme);
@@ -2160,16 +2172,38 @@ function doImportBackup() {
 }
 
 /* --- 15d. Suara Rin: TTS (speechSynthesis) --- */
+// v2.33: putuskan apakah balasan baru dibacakan otomatis.
+// "selalu" -> selalu; "acak" -> 50/50 per balasan; "mati" -> tidak.
+function shouldSpeak() {
+    if (voiceMode === "selalu") return true;
+    if (voiceMode === "acak") return Math.random() < 0.5;
+    return false;
+}
 function loadVoice() {
     try {
-        voiceOn = localStorage.getItem(VOICE_KEY) === "1";
+        let saved = localStorage.getItem(VOICE_MODE_KEY);
+        if (saved === "mati" || saved === "acak" || saved === "selalu") {
+            voiceMode = saved;
+        } else if (localStorage.getItem(VOICE_KEY) === "1") {
+            // v2.33: migrasi dari boolean lama — dulu Aktif ("1") jadi "acak".
+            voiceMode = "acak";
+        } else if (localStorage.getItem(VOICE_KEY) === "0") {
+            // v2.33: migrasi — dulu Mati ("0") tetap "mati".
+            voiceMode = "mati";
+        } else {
+            // v2.33: tidak ada key sama sekali (fresh install) -> default "acak".
+            voiceMode = "acak";
+        }
     } catch (e) {
-        voiceOn = false;
+        voiceMode = "acak";
     }
 }
 function saveVoice() {
     try {
-        localStorage.setItem(VOICE_KEY, voiceOn ? "1" : "0");
+        localStorage.setItem(VOICE_MODE_KEY, voiceMode);
+        // v2.33: kunci lama tetap ditulis (turunan mode) supaya backup /
+        // versi lama yang membaca boolean tetap masuk akal.
+        localStorage.setItem(VOICE_KEY, voiceMode !== "mati" ? "1" : "0");
     } catch (e) {}
 }
 /* v2.9.1: kecepatan suara Rin (slider di Settings). Disimpan di
@@ -2361,18 +2395,21 @@ function renderVoiceSpeed() {
 function renderVoiceToggle() {
     let b = $("voiceToggle");
     if (!b) return;
-    b.textContent = voiceOn ? "Suara Rin: Aktif" : "Suara Rin: Mati";
-    b.classList.toggle("on", voiceOn);
+    b.textContent = "Suara Rin: " + (voiceMode === "acak" ? "Acak" : voiceMode === "selalu" ? "Selalu" : "Mati");
+    b.classList.toggle("on", voiceMode !== "mati");
     renderVoiceSpeed();
     renderVoiceStability();
     renderMoodVoiceToggle();
 }
 function toggleVoice() {
-    voiceOn = !voiceOn;
+    // v2.33: satu ketukan pindah ke mode berikut (Mati -> Acak ->
+    // Selalu -> Mati). Nilai rusak ikut sembuh ke "mati" (index -1).
+    let i = VOICE_MODES.indexOf(voiceMode);
+    voiceMode = VOICE_MODES[(i + 1) % VOICE_MODES.length];
     saveVoice();
-    if (!voiceOn) stopSpeaking();
+    if (voiceMode === "mati") stopSpeaking();
     renderVoiceToggle();
-    showToast(voiceOn ? "Suara Rin aktif" : "Suara Rin mati");
+    showToast("Suara Rin " + voiceMode);
 }
 function pickRinVoice() {
     if (typeof speechSynthesis === "undefined" || !speechSynthesis.getVoices) return null;
@@ -2500,7 +2537,18 @@ function speakRinGoogle(clean, msgId, eff) {
     if (v) u.voice = v;
     speakingMsgId = msgId || null;
     markSpeakingButtons();
-    u.onstart = function () { startVoiceProgress(); };
+    u.onstart = function () {
+        startVoiceProgress();
+        // v2.32: suara perangkat berhasil bicara — tandai pesan ini punya
+        // suara (teks disembunyikan). Jangan timpa cache ElevenLabs.
+        if (msgId) {
+            if (!(voiceCache[msgId] && voiceCache[msgId].url)) {
+                voiceCachePut(msgId, { source: "google", text: clean });
+            } else {
+                syncVoiceOnly(msgId);
+            }
+        }
+    };
     u.onend = function () {
         stopVoiceProgress();
         if (speakingMsgId === msgId) {
@@ -2513,6 +2561,11 @@ function speakRinGoogle(clean, msgId, eff) {
         if (speakingMsgId === msgId) {
             speakingMsgId = null;
             markSpeakingButtons();
+        }
+        // v2.32: suara perangkat gagal — hapus tanda suara, teks muncul lagi.
+        if (msgId && voiceCache[msgId] && voiceCache[msgId].source === "google") {
+            delete voiceCache[msgId];
+            syncVoiceOnly(msgId);
         }
     };
     try {
@@ -2729,6 +2782,30 @@ function toggleVoiceBubble(msgId, text) {
     if (speakingMsgId && msgId && speakingMsgId === msgId) { stopSpeaking(); return; }
     speakRin(text, msgId);
 }
+// v2.32: cari bubble pesan dari msgId (dipakai sinkronisasi voice-only).
+// Sengaja lewat getElementById("messages").children, bukan
+// querySelector("[data-id=...]") — supaya jalan di semua DOM.
+function bubbleForMsg(msgId) {
+    if (typeof document === "undefined" || !document.getElementById || !msgId) return null;
+    let list = document.getElementById("messages");
+    if (!list || !list.children) return null;
+    for (let i = 0; i < list.children.length; i++) {
+        let row = list.children[i];
+        if (row.dataset && row.dataset.id === msgId) {
+            return row.querySelector ? row.querySelector(".message-bubble") : null;
+        }
+    }
+    return null;
+}
+// v2.32: samakan tampilan voice-only dengan ketersediaan suara.
+// Ada suara (cache ElevenLabs / tanda Google) -> bubble hanya tampil
+// sebagai voice bubble (teks display:none via CSS). Tidak ada suara ->
+// teks terlihat lagi. Tidak throw kalau bubble belum dirender.
+function syncVoiceOnly(msgId) {
+    let bubble = bubbleForMsg(msgId);
+    if (!bubble) return;
+    bubble.classList.toggle("voice-only", !!(msgId && voiceCache[msgId]));
+}
 function voiceCachePut(msgId, entry) {
     if (!msgId) return;
     let keys = Object.keys(voiceCache);
@@ -2738,8 +2815,12 @@ function voiceCachePut(msgId, entry) {
             try { URL.revokeObjectURL(old.url); } catch (e) {}
         }
         delete voiceCache[keys[0]];
+        // v2.32: suara pesan lama dilepas — teksnya muncul lagi.
+        syncVoiceOnly(keys[0]);
     }
     voiceCache[msgId] = entry;
+    // v2.32: suara tersedia — sembunyikan teks pesan ini.
+    syncVoiceOnly(msgId);
 }
 function decodeVoiceAudio(blob, msgId) {
     try {

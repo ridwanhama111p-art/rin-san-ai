@@ -1786,6 +1786,10 @@ button:active {
     --border: #4a3670;
     --text: #f5eefc;
     --overlay: rgba(10, 6, 20, 0.7);
+    --rpg-bg: linear-gradient(180deg, #000080 0%, #000040 100%);
+    --rpg-inset: #000060;
+    --rpg-frame: #ffffff;
+    --rpg-outer: #000028;
 }
 
 /* v2.35: wadah ikon statis (pengganti SVG inline di index.html) — semua tema. */
@@ -2010,6 +2014,262 @@ button:active {
 [data-theme="pixel"] .attach-ico,
 [data-theme="pixel"] .msg-search-btn { background: #7a5cc0; }
 [data-theme="pixel"] .mic-btn.recording { background: #e5646e; }
+
+
+/* --- v2.38: tema Pixel jadi RPG klasik (kotak dialog ala FF/DQ/Pokemon) ---
+   Semua panel tema pixel jadi kotak dialog RPG klasik: latar biru
+   gelap klasik (gradasi vertikal #000080 -> #000040), border putih
+   tebal 3px, bingkai luar gelap 2px (box-shadow 0 0 0 2px #000028) +
+   bayangan keras offset. Teks putih di atas biru: kontras 16.01:1
+   (atas) s.d. 19.55:1 (bawah); teks var(--text) #f5eefc 14.12:1 s.d.
+   17.24:1 — jauh di atas 4.5:1. Bubble user = varian dialog (biru
+   lebih terang #1a1a9e -> #0d0d66, putih 12.46:1 s.d. 16.58:1) +
+   border EMAS #f2b25c supaya sekilas beda dari bubble Rin. Item menu
+   aktif (chat, persona, adegan) dapat kursor "▶" emas ala menu RPG
+   (glif teks via ::before, BUKAN emoji) + border emas; dot tema aktif
+   tetap outline emas (v2.35/v2.36, tidak disentuh). Kolom input /
+   pencarian jadi kotak inset #000060 (putih 17.97:1). Dipertahankan
+   dari v2.35-v2.37: font Press Start 2P + VT323, 26 ikon pixel, art
+   Rin pixel, tombol bundar pixel-circle 12.5% + isi ungu terang
+   (tidak disentuh), tombol persegi tetap radius 0, aksen emas #f2b25c,
+   --bg #191233 dipertahankan. Efek samping baik: teks toast di tema
+   pixel tadinya tidak terbaca (warna var(--surface) di atas latar
+   var(--surface)); kini putih di atas biru. */
+[data-theme="pixel"] .message-bubble,
+[data-theme="pixel"] .input-area,
+[data-theme="pixel"] .sidebar,
+[data-theme="pixel"] .chat-header,
+[data-theme="pixel"] .settings-panel,
+[data-theme="pixel"] .p-card,
+[data-theme="pixel"] .attach-pop,
+[data-theme="pixel"] .confirm-card,
+[data-theme="pixel"] .toast,
+[data-theme="pixel"] .msg-search-bar,
+[data-theme="pixel"] .preview-bar,
+[data-theme="pixel"] .voice-player,
+[data-theme="pixel"] .acc-head,
+[data-theme="pixel"] .profile-hero { background: var(--rpg-bg); border: 3px solid var(--rpg-frame); box-shadow: 0 0 0 2px var(--rpg-outer), 4px 4px 0 2px rgba(0, 0, 0, 0.45); color: #ffffff; }
+[data-theme="pixel"] .settings-panel,
+[data-theme="pixel"] .confirm-card,
+[data-theme="pixel"] .attach-pop { box-shadow: 0 0 0 2px var(--rpg-outer), 6px 6px 0 2px rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .rin .message-bubble { background: var(--rpg-bg); color: #ffffff; }
+[data-theme="pixel"] .user .message-bubble { background: linear-gradient(180deg, #1a1a9e 0%, #0d0d66 100%); border-color: var(--accent); color: #ffffff; }
+[data-theme="pixel"] .header-avatar,
+[data-theme="pixel"] .avatar { border-color: var(--rpg-frame); }
+[data-theme="pixel"] .chat-search-input,
+[data-theme="pixel"] .msg-search-input,
+[data-theme="pixel"] .rename-input,
+[data-theme="pixel"] .persona-input,
+[data-theme="pixel"] #userInput,
+[data-theme="pixel"] .input-area input[type="text"] { background: var(--rpg-inset); border: 3px solid var(--rpg-frame); color: #ffffff; }
+[data-theme="pixel"] .attach-item,
+[data-theme="pixel"] .memory-item,
+[data-theme="pixel"] .persona-chip,
+[data-theme="pixel"] .p-tile,
+[data-theme="pixel"] .p-chip { background: var(--rpg-bg); border: 2px solid var(--rpg-frame); color: #ffffff; }
+[data-theme="pixel"] .scene-btn { background: var(--rpg-bg); border: 3px solid var(--rpg-frame); color: #ffffff; }
+[data-theme="pixel"] .acc-body { background: var(--rpg-bg); border: 3px solid var(--rpg-frame); border-top: none; }
+[data-theme="pixel"] .profile-strip { border-top: 3px solid var(--rpg-frame); border-bottom: 3px solid var(--rpg-frame); background: var(--rpg-bg); }
+[data-theme="pixel"] .profile-photo { border-right: 3px solid var(--rpg-frame); }
+[data-theme="pixel"] .face-zoom { border: 3px solid var(--rpg-frame); background: var(--rpg-bg); }
+/* v2.38: item menu aktif ala RPG — kursor ▶ emas + border emas. */
+[data-theme="pixel"] .chat-item.active { background: #0000a0; border: 3px solid var(--accent); color: #ffffff; }
+[data-theme="pixel"] .persona-chip.active,
+[data-theme="pixel"] .scene-btn.active { background: var(--rpg-bg); border: 3px solid var(--accent); color: #ffffff; }
+[data-theme="pixel"] .scene-btn.active .scene-desc { color: #ffffff; }
+[data-theme="pixel"] .chat-item.active::before,
+[data-theme="pixel"] .persona-chip.active::before,
+[data-theme="pixel"] .scene-btn.active::before { content: "▶"; color: var(--accent); font-family: "Press Start 2P", monospace; flex-shrink: 0; margin-right: 6px; }
+
+/* --- v2.39: cincin pixel untuk yang bulet + frame pixel rangkap tiga
+   untuk yang kotak (Ridwan kirim 2 gambar referensi) ---
+   GAMBAR 1 (cincin): ring bolong dari balok-balok persegi chunky yang
+   tersusun melingkar bertangga, tengah kosong. Cincin di bawah ini
+   digambar sebagai <rect> individual (BUKAN stroke — stroke itu
+   mulus), di grid 12.5% yang sama dengan polygon pixel-circle v2.37
+   supaya selaras dengan siluetnya; tebal 1 sel = 5px di tombol 40px.
+   Cincin PUTIH #ffffff (cocok dengan border putih dialog RPG v2.38),
+   kontras 17.86:1 vs latar --bg #191233.
+   GAMBAR 2 (frame): frame persegi rangkap tiga — border luar gelap
+   tebal + garis tengah putih + garis dalam gelap tipis, sudut
+   bertangga; varian bawah bercelah di sisi atas & bawah. Frame normal
+   = border 2px gelap (garis dalam) + box-shadow putih 3px (garis
+   tengah) + gelap 3px (garis luar) + bayangan keras offset, dengan
+   clip-path polygon 12 titik yang sudutnya bertangga 6px (polygon
+   diperluas +-6px supaya box-shadow luar tidak terpotong clip-path).
+   Varian bercelah = border-image tile SVG (celah di x 30-36 & 64-70
+   pada sisi atas & bawah), HANYA di :hover/:focus elemen persegi
+   interaktif — celah = sinyal interaktif, bukan hiasan.
+   YANG TIDAK DIFRAME (sengaja): .acc-body (nyambung ke .acc-head,
+   tanpa border atas — v2.38), .profile-strip (pembatas atas/bawah
+   saja), .profile-photo (kolom foto hero, berbagi sisi dengan teks),
+   .chat-item (baris daftar sidebar — tetap polos v2.38 + border emas
+   & kursor ▶ saat aktif), .typing-dot/.voice-bar (terlalu kecil).
+   Item aktif & bubble user tetap emas: aturan v2.38 yang ber- border
+   emas (spesifisitas lebih tinggi) menang untuk warna border, jadi
+   garis dalam frame mereka tetap emas. Avatar (.header-avatar/.avatar)
+   ikut dicircle-kan dulu (polygon 24 titik v2.37, border 0) baru
+   dicincin — wajah sprite tetap terlihat, cincin membingkainya.
+   Hanya tema pixel; tema lain, chat, voice/TTS tidak disentuh. */
+[data-theme="pixel"] .theme-dot,
+[data-theme="pixel"] .voice-play,
+[data-theme="pixel"] .profile-back,
+[data-theme="pixel"] .attach-ico,
+[data-theme="pixel"] .menu-btn,
+[data-theme="pixel"] .settings-btn,
+[data-theme="pixel"] .attach-btn,
+[data-theme="pixel"] .mic-btn,
+[data-theme="pixel"] .msg-search-btn,
+[data-theme="pixel"] .header-avatar,
+[data-theme="pixel"] .avatar { position: relative; }
+[data-theme="pixel"] .theme-dot::after,
+[data-theme="pixel"] .voice-play::after,
+[data-theme="pixel"] .profile-back::after,
+[data-theme="pixel"] .attach-ico::after,
+[data-theme="pixel"] .menu-btn::after,
+[data-theme="pixel"] .settings-btn::after,
+[data-theme="pixel"] .attach-btn::after,
+[data-theme="pixel"] .mic-btn::after,
+[data-theme="pixel"] .msg-search-btn::after,
+[data-theme="pixel"] .header-avatar::after,
+[data-theme="pixel"] .avatar::after { content: ""; position: absolute; inset: 0; background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20x%3D%2725%27%20y%3D%270%27%20width%3D%2750%27%20height%3D%2712.5%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2712.5%27%20y%3D%2712.5%27%20width%3D%2712.5%27%20height%3D%2712.5%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2775%27%20y%3D%2712.5%27%20width%3D%2712.5%27%20height%3D%2712.5%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2725%27%20width%3D%2712.5%27%20height%3D%2725%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2750%27%20width%3D%2712.5%27%20height%3D%2725%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2787.5%27%20y%3D%2725%27%20width%3D%2712.5%27%20height%3D%2725%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2787.5%27%20y%3D%2750%27%20width%3D%2712.5%27%20height%3D%2725%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2712.5%27%20y%3D%2775%27%20width%3D%2712.5%27%20height%3D%2712.5%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2775%27%20y%3D%2775%27%20width%3D%2712.5%27%20height%3D%2712.5%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2725%27%20y%3D%2787.5%27%20width%3D%2750%27%20height%3D%2712.5%27%20fill%3D%27%23ffffff%27%2F%3E%3C%2Fsvg%3E"); background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none; }
+/* v2.39: avatar jadi lingkaran pixel dulu (baru dicincin di atas). */
+[data-theme="pixel"] .header-avatar,
+[data-theme="pixel"] .avatar { border: 0; box-shadow: none; border-radius: 50% !important; clip-path: polygon(50% 0%, 62.5% 0%, 75% 12.5%, 87.5% 12.5%, 87.5% 25%, 100% 37.5%, 100% 50%, 100% 62.5%, 87.5% 75%, 87.5% 87.5%, 75% 87.5%, 62.5% 100%, 50% 100%, 37.5% 100%, 25% 87.5%, 12.5% 87.5%, 12.5% 75%, 0% 62.5%, 0% 50%, 0% 37.5%, 12.5% 25%, 12.5% 12.5%, 25% 12.5%, 37.5% 0%); filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.45)); }
+/* v2.39: frame rangkap tiga + sudut bertangga untuk semua elemen persegi. */
+[data-theme="pixel"] .message-bubble,
+[data-theme="pixel"] .input-area,
+[data-theme="pixel"] .sidebar,
+[data-theme="pixel"] .chat-header,
+[data-theme="pixel"] .settings-panel,
+[data-theme="pixel"] .p-card,
+[data-theme="pixel"] .attach-pop,
+[data-theme="pixel"] .confirm-card,
+[data-theme="pixel"] .toast,
+[data-theme="pixel"] .msg-search-bar,
+[data-theme="pixel"] .preview-bar,
+[data-theme="pixel"] .voice-player,
+[data-theme="pixel"] .acc-head,
+[data-theme="pixel"] .profile-hero,
+[data-theme="pixel"] .attach-item,
+[data-theme="pixel"] .memory-item,
+[data-theme="pixel"] .persona-chip,
+[data-theme="pixel"] .p-tile,
+[data-theme="pixel"] .p-chip,
+[data-theme="pixel"] .scene-btn,
+[data-theme="pixel"] .face-zoom,
+[data-theme="pixel"] .chat-search-input,
+[data-theme="pixel"] .msg-search-input,
+[data-theme="pixel"] .rename-input,
+[data-theme="pixel"] .persona-input,
+[data-theme="pixel"] #userInput,
+[data-theme="pixel"] .input-area input[type="text"],
+[data-theme="pixel"] #sendBtn,
+[data-theme="pixel"] .new-chat-btn,
+[data-theme="pixel"] .acc-save,
+[data-theme="pixel"] .confirm-actions button,
+[data-theme="pixel"] .copy-btn,
+[data-theme="pixel"] .msg-act,
+[data-theme="pixel"] .memory-toggle,
+[data-theme="pixel"] .chat-item-del,
+[data-theme="pixel"] .settings-close,
+[data-theme="pixel"] .memory-del,
+[data-theme="pixel"] .memory-add,
+[data-theme="pixel"] .preview-remove { border: 2px solid #000028; box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px #000028, 4px 4px 0 2px rgba(0, 0, 0, 0.45); clip-path: polygon(6px -6px, calc(100% - 6px) -6px, 100% 0px, calc(100% + 6px) 6px, calc(100% + 6px) calc(100% - 6px), 100% 100%, calc(100% - 6px) calc(100% + 6px), 6px calc(100% + 6px), 0px 100%, -6px calc(100% - 6px), -6px 6px, 0px 0px); }
+/* v2.39: panel besar tetap bayangan offset 6px (v2.38). */
+[data-theme="pixel"] .settings-panel,
+[data-theme="pixel"] .confirm-card,
+[data-theme="pixel"] .attach-pop { box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px #000028, 6px 6px 0 2px rgba(0, 0, 0, 0.45); }
+/* v2.39: elemen interaktif perlu position:relative untuk ::after celah. */
+[data-theme="pixel"] #sendBtn,
+[data-theme="pixel"] .new-chat-btn,
+[data-theme="pixel"] .acc-save,
+[data-theme="pixel"] .confirm-actions button,
+[data-theme="pixel"] .copy-btn,
+[data-theme="pixel"] .msg-act,
+[data-theme="pixel"] .memory-toggle,
+[data-theme="pixel"] .chat-item-del,
+[data-theme="pixel"] .settings-close,
+[data-theme="pixel"] .memory-del,
+[data-theme="pixel"] .memory-add,
+[data-theme="pixel"] .preview-remove,
+[data-theme="pixel"] .persona-chip,
+[data-theme="pixel"] .scene-btn,
+[data-theme="pixel"] .attach-item,
+[data-theme="pixel"] .p-tile,
+[data-theme="pixel"] .acc-head,
+[data-theme="pixel"] .chat-search-input,
+[data-theme="pixel"] .msg-search-input,
+[data-theme="pixel"] .rename-input,
+[data-theme="pixel"] .persona-input,
+[data-theme="pixel"] #userInput,
+[data-theme="pixel"] .input-area input[type="text"] { position: relative; }
+/* v2.39: varian frame bercelah — HANYA :hover/:focus (sinyal interaktif). */
+[data-theme="pixel"] #sendBtn:hover,
+[data-theme="pixel"] .new-chat-btn:hover,
+[data-theme="pixel"] .acc-save:hover,
+[data-theme="pixel"] .confirm-actions button:hover,
+[data-theme="pixel"] .copy-btn:hover,
+[data-theme="pixel"] .msg-act:hover,
+[data-theme="pixel"] .memory-toggle:hover,
+[data-theme="pixel"] .chat-item-del:hover,
+[data-theme="pixel"] .settings-close:hover,
+[data-theme="pixel"] .memory-del:hover,
+[data-theme="pixel"] .memory-add:hover,
+[data-theme="pixel"] .preview-remove:hover,
+[data-theme="pixel"] .persona-chip:hover,
+[data-theme="pixel"] .scene-btn:hover,
+[data-theme="pixel"] .attach-item:hover,
+[data-theme="pixel"] .p-tile:hover,
+[data-theme="pixel"] .acc-head:hover,
+[data-theme="pixel"] .chat-search-input:hover,
+[data-theme="pixel"] .msg-search-input:hover,
+[data-theme="pixel"] .rename-input:hover,
+[data-theme="pixel"] .persona-input:hover,
+[data-theme="pixel"] #userInput:hover,
+[data-theme="pixel"] .input-area input[type="text"]:hover,
+[data-theme="pixel"] #sendBtn:focus,
+[data-theme="pixel"] .new-chat-btn:focus,
+[data-theme="pixel"] .acc-save:focus,
+[data-theme="pixel"] .confirm-actions button:focus,
+[data-theme="pixel"] .copy-btn:focus,
+[data-theme="pixel"] .msg-act:focus,
+[data-theme="pixel"] .memory-toggle:focus,
+[data-theme="pixel"] .chat-item-del:focus,
+[data-theme="pixel"] .settings-close:focus,
+[data-theme="pixel"] .memory-del:focus,
+[data-theme="pixel"] .memory-add:focus,
+[data-theme="pixel"] .preview-remove:focus,
+[data-theme="pixel"] .persona-chip:focus,
+[data-theme="pixel"] .scene-btn:focus,
+[data-theme="pixel"] .attach-item:focus,
+[data-theme="pixel"] .p-tile:focus,
+[data-theme="pixel"] .acc-head:focus,
+[data-theme="pixel"] .chat-search-input:focus,
+[data-theme="pixel"] .msg-search-input:focus,
+[data-theme="pixel"] .rename-input:focus,
+[data-theme="pixel"] .persona-input:focus,
+[data-theme="pixel"] #userInput:focus,
+[data-theme="pixel"] .input-area input[type="text"]:focus { border: 2px solid transparent; box-shadow: none; outline: none; border-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20x%3D%276%27%20y%3D%270%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%276%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%273%27%20y%3D%273%27%20width%3D%273%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%276%27%20width%3D%276%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%276%27%20width%3D%273%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%279%27%20y%3D%279%27%20width%3D%273%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2794%27%20y%3D%270%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%276%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2791%27%20y%3D%273%27%20width%3D%273%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2794%27%20y%3D%276%27%20width%3D%276%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2794%27%20y%3D%276%27%20width%3D%273%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2797%27%20y%3D%279%27%20width%3D%273%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%2788%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2794%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%273%27%20y%3D%2791%27%20width%3D%273%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%2794%27%20width%3D%276%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%2794%27%20width%3D%273%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%279%27%20y%3D%2797%27%20width%3D%273%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2794%27%20y%3D%2788%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%2794%27%20width%3D%276%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2791%27%20y%3D%2791%27%20width%3D%273%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2794%27%20y%3D%2794%27%20width%3D%276%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2794%27%20y%3D%2794%27%20width%3D%273%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2797%27%20y%3D%2797%27%20width%3D%273%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%270%27%20width%3D%2718%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%270%27%20width%3D%2728%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%270%27%20width%3D%2718%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%276%27%20width%3D%2718%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%276%27%20width%3D%2728%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%276%27%20width%3D%2718%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%279%27%20width%3D%2718%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%279%27%20width%3D%2728%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%279%27%20width%3D%2718%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%2794%27%20width%3D%2718%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%2794%27%20width%3D%2728%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%2794%27%20width%3D%2718%27%20height%3D%276%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%27100%27%20width%3D%2718%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%27100%27%20width%3D%2728%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%27100%27%20width%3D%2718%27%20height%3D%273%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2712%27%20y%3D%27103%27%20width%3D%2718%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%27103%27%20width%3D%2728%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%27103%27%20width%3D%2718%27%20height%3D%273%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2712%27%20width%3D%276%27%20height%3D%2776%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2794%27%20y%3D%2712%27%20width%3D%276%27%20height%3D%2776%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%276%27%20y%3D%2712%27%20width%3D%273%27%20height%3D%2776%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2791%27%20y%3D%2712%27%20width%3D%273%27%20height%3D%2776%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%279%27%20y%3D%2712%27%20width%3D%273%27%20height%3D%2776%27%20fill%3D%27%23000028%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%2712%27%20width%3D%273%27%20height%3D%2776%27%20fill%3D%27%23000028%27%2F%3E%3C%2Fsvg%3E") 12 / 8px / 6px stretch; }
+
+/* v2.39 (wallpaper): latar tema Pixel = wallpaper pixel-art malam
+   (Ridwan kirim gambar: langit ungu gelap + grid halus + awan pixel
+   di sudut + bintang pixel + border dekoratif atas/bawah). File
+   pixel-bg.jpg diunggah ke root repo (data JPEG meski namanya .png,
+   seperti rin-pixel-full.jpg dulu) — CSS merujuk "pixel-bg.jpg".
+   Wallpaper dipasang di body (root aplikasi) supaya menutupi seluruh
+   layar: fixed + cover + center + no-repeat, image-rendering:
+   pixelated agar skala tetap tajam (jangan dihaluskan browser).
+   Fallback: background-color #191233 (= --bg) di bawah gambar —
+   kalau gambar gagal dimuat, latar kembali ke ungu gelap.
+   .chat-container & #messages dibuat transparan supaya wallpaper
+   terlihat di area pesan (grid v2.35 di #messages dimatikan — gambar
+   sudah punya grid sendiri). Kotak dialog RPG v2.38 (bubble, header,
+   sidebar, panel) tetap punya latar biru sendiri dan tetap menutup
+   wallpaper di area panel, jadi teks tetap kontras. Hanya tema pixel. */
+[data-theme="pixel"] body { background-color: #191233; background-image: url("pixel-bg.jpg"); background-size: cover; background-position: center; background-repeat: no-repeat; background-attachment: fixed; image-rendering: pixelated; }
+[data-theme="pixel"] .chat-container,
+[data-theme="pixel"] #messages { background-color: transparent; background-image: none; }
 
 /* --- scrollbar --- */
 [data-theme="pixel"] ::-webkit-scrollbar { width: 12px; height: 12px; }

@@ -16,6 +16,8 @@
 const WORKER_URL = "https://rin-san.ridwanhama111p.workers.dev";
 const STORE_KEY = "rinChats";
 const THEME_KEY = "rinTheme";
+// v2.43: 12 tema yang tersisa (tema Pixel dihapus) — dipakai guard setTheme().
+const THEMES = ["pink", "lavender", "blue", "green", "dark", "orange", "teal", "red", "midnight", "mocha", "black", "led"];
 const PERSONA_KEY = "rinPersona";
 const MEMORY_KEY = "rinMemory";
 const MEMORY_ON_KEY = "rinMemoryOn";
@@ -83,44 +85,9 @@ const SVG_ICONS = {
     star: '<path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/>',
     check: '<path d="M9.5 16.5L5 12l-1.4 1.4L9.5 19.3 20 8.8 18.6 7.4z"/>',
 };
-/* v2.35: varian pixel-art dari ke-26 ikon (rect-based, tanpa stroke
-   dan tanpa sudut bulat; dipakai icon() kalau tema sedang pixel). */
-const PIXEL_ICONS = {
-    menu: '<rect x="3" y="5" width="18" height="3"/><rect x="3" y="11" width="18" height="3"/><rect x="3" y="17" width="18" height="3"/>',
-    search: '<rect x="7" y="3" width="10" height="3"/><rect x="4" y="6" width="3" height="10"/><rect x="17" y="6" width="3" height="10"/><rect x="7" y="16" width="10" height="3"/><rect x="14" y="13" width="3" height="3"/><rect x="17" y="16" width="4" height="4"/>',
-    settings: '<rect x="10" y="2" width="4" height="5"/><rect x="10" y="17" width="4" height="5"/><rect x="2" y="10" width="5" height="4"/><rect x="17" y="10" width="5" height="4"/><rect x="9" y="9" width="6" height="6"/><rect x="7" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="7" y="14" width="3" height="3"/><rect x="14" y="14" width="3" height="3"/>',
-    attach: '<rect x="10" y="3" width="4" height="6"/><rect x="7" y="6" width="3" height="9"/><rect x="14" y="6" width="3" height="9"/><rect x="7" y="15" width="10" height="3"/><rect x="10" y="18" width="4" height="3"/>',
-    mic: '<rect x="9" y="2" width="6" height="10"/><rect x="6" y="5" width="3" height="7"/><rect x="15" y="5" width="3" height="7"/><rect x="6" y="12" width="12" height="3"/><rect x="11" y="15" width="2" height="3"/><rect x="8" y="18" width="8" height="3"/>',
-    pencil: '<rect x="16" y="2" width="4" height="4"/><rect x="13" y="5" width="4" height="4"/><rect x="10" y="8" width="4" height="4"/><rect x="7" y="11" width="4" height="4"/><rect x="4" y="14" width="4" height="4"/><rect x="3" y="18" width="3" height="3"/>',
-    smile: '<rect x="4" y="4" width="16" height="3"/><rect x="4" y="7" width="3" height="10"/><rect x="17" y="7" width="3" height="10"/><rect x="4" y="17" width="16" height="3"/><rect x="8" y="9" width="3" height="3"/><rect x="13" y="9" width="3" height="3"/><rect x="8" y="15" width="8" height="3"/>',
-    film: '<rect x="3" y="4" width="18" height="3"/><rect x="3" y="17" width="18" height="3"/><rect x="3" y="4" width="3" height="16"/><rect x="18" y="4" width="3" height="16"/><rect x="7" y="8" width="3" height="3"/><rect x="14" y="8" width="3" height="3"/><rect x="7" y="13" width="3" height="3"/><rect x="14" y="13" width="3" height="3"/>',
-    bookmark: '<rect x="6" y="3" width="12" height="15"/><rect x="6" y="15" width="3" height="6"/><rect x="15" y="15" width="3" height="6"/>',
-    save: '<rect x="4" y="3" width="16" height="4"/><rect x="4" y="3" width="4" height="18"/><rect x="16" y="3" width="4" height="18"/><rect x="4" y="17" width="16" height="4"/><rect x="8" y="7" width="8" height="6"/>',
-    download: '<rect x="10" y="3" width="4" height="9"/><rect x="7" y="9" width="10" height="3"/><rect x="9" y="12" width="6" height="3"/><rect x="4" y="18" width="16" height="3"/>',
-    upload: '<rect x="10" y="9" width="4" height="9"/><rect x="7" y="6" width="10" height="3"/><rect x="9" y="3" width="6" height="3"/><rect x="4" y="18" width="16" height="3"/>',
-    copy: '<rect x="8" y="8" width="12" height="12"/><rect x="4" y="4" width="12" height="3"/><rect x="4" y="4" width="3" height="9"/>',
-    trash: '<rect x="4" y="6" width="16" height="3"/><rect x="9" y="3" width="6" height="3"/><rect x="6" y="9" width="12" height="12"/><rect x="9" y="12" width="2" height="6"/><rect x="13" y="12" width="2" height="6"/>',
-    video: '<rect x="2" y="7" width="14" height="10"/><rect x="16" y="10" width="6" height="4"/>',
-    speaker: '<rect x="3" y="9" width="4" height="6"/><rect x="7" y="6" width="5" height="12"/><rect x="12" y="3" width="3" height="18"/><rect x="16" y="9" width="3" height="6"/><rect x="20" y="6" width="3" height="12"/>',
-    play: '<rect x="6" y="4" width="4" height="16"/><rect x="10" y="7" width="4" height="10"/><rect x="14" y="10" width="4" height="4"/>',
-    pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
-    stop: '<rect x="6" y="6" width="12" height="12"/>',
-    school: '<rect x="2" y="8" width="20" height="3"/><rect x="10" y="4" width="4" height="4"/><rect x="5" y="11" width="14" height="10"/><rect x="10" y="14" width="4" height="7"/>',
-    coffee: '<rect x="4" y="8" width="14" height="3"/><rect x="4" y="11" width="3" height="8"/><rect x="15" y="11" width="3" height="8"/><rect x="7" y="19" width="8" height="3"/><rect x="18" y="10" width="3" height="6"/><rect x="7" y="3" width="3" height="3"/><rect x="12" y="3" width="3" height="3"/>',
-    home: '<rect x="10" y="2" width="4" height="4"/><rect x="6" y="6" width="12" height="3"/><rect x="3" y="9" width="18" height="3"/><rect x="5" y="12" width="4" height="9"/><rect x="15" y="12" width="4" height="9"/><rect x="5" y="18" width="14" height="3"/><rect x="10" y="14" width="4" height="7"/>',
-    book: '<rect x="3" y="4" width="8" height="16"/><rect x="13" y="4" width="8" height="16"/><rect x="11" y="4" width="2" height="16"/>',
-    rain: '<rect x="7" y="4" width="10" height="3"/><rect x="4" y="7" width="16" height="4"/><rect x="4" y="11" width="16" height="3"/><rect x="7" y="17" width="2" height="4"/><rect x="11" y="17" width="2" height="4"/><rect x="15" y="17" width="2" height="4"/>',
-    star: '<rect x="10" y="2" width="4" height="5"/><rect x="5" y="7" width="14" height="4"/><rect x="7" y="11" width="10" height="3"/><rect x="8" y="14" width="3" height="7"/><rect x="13" y="14" width="3" height="7"/>',
-    check: '<rect x="3" y="12" width="4" height="4"/><rect x="7" y="16" width="4" height="4"/><rect x="11" y="12" width="4" height="4"/><rect x="15" y="8" width="4" height="4"/><rect x="19" y="4" width="3" height="4"/>',
-};
-const PIXEL_ICON_CAM = '<svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="12"/><rect x="8" y="4" width="8" height="4"/><rect x="10" y="11" width="4" height="6"/><rect x="16" y="10" width="3" height="3"/></svg>';
-const PIXEL_ICON_IMG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="3"/><rect x="3" y="18" width="18" height="3"/><rect x="3" y="3" width="3" height="18"/><rect x="18" y="3" width="3" height="18"/><rect x="7" y="7" width="3" height="3"/><rect x="6" y="15" width="6" height="3"/><rect x="12" y="12" width="6" height="6"/></svg>';
-function isPixelTheme() {
-    try { return document.documentElement && document.documentElement.getAttribute("data-theme") === "pixel"; } catch (e) { return false; }
-}
 function refreshStaticIcons() {
-    // v2.35: isi ulang semua ikon statis di index.html + ikon popup
-    // lampiran lewat icon() — jadi ikut tema yang sedang aktif.
+    // Isi ulang semua ikon statis di index.html + ikon popup lampiran
+    // lewat icon(). v2.43: ikon selalu set standar (tema Pixel dihapus).
     if (typeof document === "undefined" || !document.querySelectorAll) return;
     document.querySelectorAll(".static-icon").forEach(function (el) {
         if (el.dataset && el.dataset.icon) el.innerHTML = icon(el.dataset.icon);
@@ -128,20 +95,14 @@ function refreshStaticIcons() {
     document.querySelectorAll(".attach-ico").forEach(function (el) {
         if (!el.dataset || !el.dataset.attachIcon) return;
         var cam = el.dataset.attachIcon === "cam";
-        el.innerHTML = isPixelTheme() ? (cam ? PIXEL_ICON_CAM : PIXEL_ICON_IMG) : (cam ? ICON_CAM : ICON_IMG);
+        el.innerHTML = cam ? ICON_CAM : ICON_IMG;
     });
 }
-function applyPixelArt(name) {
-    // v2.35: foto profil full-body ikut tema (sprite wajah diatur CSS).
-    if (typeof document === "undefined" || !document.querySelector) return;
-    var photo = document.querySelector(".profile-photo");
-    if (photo) photo.src = (name === "pixel") ? "rin-pixel-full.jpg" : "rin-full.jpg";
-}
 function icon(name, size) {
-    var pixel = isPixelTheme();
-    var inner = (pixel ? PIXEL_ICONS[name] : null) || SVG_ICONS[name] || "";
+    // v2.43: selalu set standar SVG_ICONS (varian pixel PIXEL_ICONS dihapus).
+    var inner = SVG_ICONS[name] || "";
     var s = size || 20;
-    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:middle"' + (pixel ? ' shape-rendering="crispEdges"' : '') + '>' + inner + '</svg>';
+    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:middle">' + inner + '</svg>';
 }
 function setVoicePlayIcon(btn, state) {
     // v2.13: status tombol play bubble suara — "play" | "pause" | "loading".
@@ -862,6 +823,9 @@ function saveRename() {
    ================================================================ */
 
 function setTheme(name) {
+    // v2.43: tema Pixel dihapus — nama tema yang tidak dikenal (mis.
+    // "pixel" tersimpan di localStorage/backup lama) jatuh ke pink.
+    if (THEMES.indexOf(name) === -1) name = "pink";
     document.documentElement.setAttribute("data-theme", name);
     try {
         localStorage.setItem(THEME_KEY, name);
@@ -869,8 +833,7 @@ function setTheme(name) {
     document.querySelectorAll(".theme-dot").forEach(function (d) {
         d.classList.toggle("active", d.dataset.name === name);
     });
-    // v2.35: tema Pixel — tukar foto profil + isi ulang ikon statis.
-    applyPixelArt(name);
+    // v2.43: tema Pixel dihapus — tidak ada lagi tukar art/ikon per tema.
     refreshStaticIcons();
 }
 function loadTheme() {
@@ -1954,8 +1917,8 @@ function ensureAttachMenu() {
         pop.appendChild(b);
     }
 
-    opt(isPixelTheme() ? PIXEL_ICON_CAM : ICON_CAM, "Kamera", function () { camBackInput.click(); });
-    opt(isPixelTheme() ? PIXEL_ICON_IMG : ICON_IMG, "Galeri", function () { $("fileInput").click(); });
+    opt(ICON_CAM, "Kamera", function () { camBackInput.click(); });
+    opt(ICON_IMG, "Galeri", function () { $("fileInput").click(); });
 
     document.body.appendChild(backdrop);
     document.body.appendChild(pop);

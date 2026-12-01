@@ -2093,11 +2093,11 @@ button:active {
    GAMBAR 2 (frame): frame persegi rangkap tiga — border luar gelap
    tebal + garis tengah putih + garis dalam gelap tipis, sudut
    bertangga; varian bawah bercelah di sisi atas & bawah. Frame normal
-   = border 4px #0d0d2b (garis dalam) + box-shadow putih 6px
-   (garis tengah) + #0d0d2b 4px (garis luar) + bayangan keras offset,
-   dengan clip-path polygon 12 titik yang sudutnya bertangga 14px
-   (polygon diperluas +-14px supaya box-shadow luar tidak terpotong
-   clip-path).
+   = border 5px #767acf (garis dalam) + box-shadow putih 6px
+   (garis tengah) + #767acf 5px (garis luar, spread 11px)
+   + bayangan keras offset, dengan clip-path polygon 12 titik yang
+   sudutnya bertangga 18px (polygon diperluas +-18px supaya
+   box-shadow luar tidak terpotong clip-path).
    Varian bercelah = border-image tile SVG (celah di x 30-36 & 64-70
    pada sisi atas & bawah), HANYA di :hover/:focus elemen persegi
    interaktif — celah = sinyal interaktif, bukan hiasan.
@@ -2176,11 +2176,11 @@ button:active {
 [data-theme="pixel"] .settings-close,
 [data-theme="pixel"] .memory-del,
 [data-theme="pixel"] .memory-add,
-[data-theme="pixel"] .preview-remove { border: 4px solid #0d0d2b; box-shadow: 0 0 0 6px #ffffff, 0 0 0 10px #0d0d2b, 4px 4px 0 2px rgba(0, 0, 0, 0.45); clip-path: polygon(14px -14px, calc(100% - 14px) -14px, 100% 0px, calc(100% + 14px) 14px, calc(100% + 14px) calc(100% - 14px), 100% 100%, calc(100% - 14px) calc(100% + 14px), 14px calc(100% + 14px), 0px 100%, -14px calc(100% - 14px), -14px 14px, 0px 0px); }
+[data-theme="pixel"] .preview-remove { border: 5px solid #767acf; box-shadow: 0 0 0 6px #ffffff, 0 0 0 11px #767acf, 4px 4px 0 2px rgba(0, 0, 0, 0.45); clip-path: polygon(18px -18px, calc(100% - 18px) -18px, 100% 0px, calc(100% + 18px) 18px, calc(100% + 18px) calc(100% - 18px), 100% 100%, calc(100% - 18px) calc(100% + 18px), 18px calc(100% + 18px), 0px 100%, -18px calc(100% - 18px), -18px 18px, 0px 0px); }
 /* v2.39: panel besar tetap bayangan offset 6px (v2.38). */
 [data-theme="pixel"] .settings-panel,
 [data-theme="pixel"] .confirm-card,
-[data-theme="pixel"] .attach-pop { box-shadow: 0 0 0 6px #ffffff, 0 0 0 10px #0d0d2b, 6px 6px 0 2px rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .attach-pop { box-shadow: 0 0 0 6px #ffffff, 0 0 0 11px #767acf, 6px 6px 0 2px rgba(0, 0, 0, 0.45); }
 /* v2.39: elemen interaktif perlu position:relative untuk ::after celah. */
 [data-theme="pixel"] #sendBtn,
 [data-theme="pixel"] .new-chat-btn,
@@ -2251,7 +2251,7 @@ button:active {
 [data-theme="pixel"] .rename-input:focus,
 [data-theme="pixel"] .persona-input:focus,
 [data-theme="pixel"] #userInput:focus,
-[data-theme="pixel"] .input-area input[type="text"]:focus { border: 4px solid transparent; box-shadow: none; outline: none; border-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20x%3D%274%27%20y%3D%270%27%20width%3D%2710%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%274%27%20width%3D%274%27%20height%3D%2710%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%272%27%20width%3D%272%27%20height%3D%272%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%274%27%20width%3D%2710%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%274%27%20width%3D%276%27%20height%3D%2710%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2710%27%20y%3D%2710%27%20width%3D%274%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2790%27%20y%3D%270%27%20width%3D%2710%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2786%27%20y%3D%274%27%20width%3D%274%27%20height%3D%2710%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%272%27%20width%3D%272%27%20height%3D%272%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2790%27%20y%3D%274%27%20width%3D%2710%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2790%27%20y%3D%274%27%20width%3D%276%27%20height%3D%2710%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2796%27%20y%3D%2710%27%20width%3D%274%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%2786%27%20width%3D%2710%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2790%27%20width%3D%274%27%20height%3D%2710%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%2788%27%20width%3D%272%27%20height%3D%272%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%2790%27%20width%3D%2710%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%2790%27%20width%3D%276%27%20height%3D%2710%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2710%27%20y%3D%2796%27%20width%3D%274%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2790%27%20y%3D%2786%27%20width%3D%2710%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2786%27%20y%3D%2790%27%20width%3D%274%27%20height%3D%2710%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%2788%27%20width%3D%272%27%20height%3D%272%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2790%27%20y%3D%2790%27%20width%3D%2710%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2790%27%20y%3D%2790%27%20width%3D%276%27%20height%3D%2710%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2796%27%20y%3D%2796%27%20width%3D%274%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2714%27%20y%3D%270%27%20width%3D%2716%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2714%27%20y%3D%274%27%20width%3D%2716%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2714%27%20y%3D%2710%27%20width%3D%2716%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2714%27%20y%3D%2786%27%20width%3D%2716%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2714%27%20y%3D%2790%27%20width%3D%2716%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2714%27%20y%3D%2796%27%20width%3D%2716%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%270%27%20width%3D%2728%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%274%27%20width%3D%2728%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%2710%27%20width%3D%2728%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%2786%27%20width%3D%2728%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%2790%27%20width%3D%2728%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%2796%27%20width%3D%2728%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%270%27%20width%3D%2716%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%274%27%20width%3D%2716%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%2710%27%20width%3D%2716%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%2786%27%20width%3D%2716%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%2790%27%20width%3D%2716%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%2796%27%20width%3D%2716%27%20height%3D%274%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2714%27%20width%3D%274%27%20height%3D%2772%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%274%27%20y%3D%2714%27%20width%3D%276%27%20height%3D%2772%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2710%27%20y%3D%2714%27%20width%3D%274%27%20height%3D%2772%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2786%27%20y%3D%2714%27%20width%3D%274%27%20height%3D%2772%27%20fill%3D%27%230d0d2b%27%2F%3E%3Crect%20x%3D%2790%27%20y%3D%2714%27%20width%3D%276%27%20height%3D%2772%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2796%27%20y%3D%2714%27%20width%3D%274%27%20height%3D%2772%27%20fill%3D%27%230d0d2b%27%2F%3E%3C%2Fsvg%3E") 14 / 14px / 10px stretch; }
+[data-theme="pixel"] .input-area input[type="text"]:focus { border: 5px solid transparent; box-shadow: none; outline: none; border-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Crect%20x%3D%275%27%20y%3D%270%27%20width%3D%2711%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%275%27%20width%3D%275%27%20height%3D%2711%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%272%27%20width%3D%272%27%20height%3D%272%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%275%27%20y%3D%275%27%20width%3D%2711%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%275%27%20y%3D%275%27%20width%3D%276%27%20height%3D%2711%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2711%27%20y%3D%2711%27%20width%3D%275%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2789%27%20y%3D%270%27%20width%3D%2711%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2784%27%20y%3D%275%27%20width%3D%275%27%20height%3D%2711%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2786%27%20y%3D%272%27%20width%3D%272%27%20height%3D%272%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2789%27%20y%3D%275%27%20width%3D%2711%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2789%27%20y%3D%275%27%20width%3D%276%27%20height%3D%2711%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2795%27%20y%3D%2711%27%20width%3D%275%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%275%27%20y%3D%2784%27%20width%3D%2711%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2789%27%20width%3D%275%27%20height%3D%2711%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%272%27%20y%3D%2786%27%20width%3D%272%27%20height%3D%272%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%275%27%20y%3D%2789%27%20width%3D%2711%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%275%27%20y%3D%2789%27%20width%3D%276%27%20height%3D%2711%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2711%27%20y%3D%2795%27%20width%3D%275%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2789%27%20y%3D%2784%27%20width%3D%2711%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2784%27%20y%3D%2789%27%20width%3D%275%27%20height%3D%2711%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2786%27%20y%3D%2786%27%20width%3D%272%27%20height%3D%272%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2789%27%20y%3D%2789%27%20width%3D%2711%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2789%27%20y%3D%2789%27%20width%3D%276%27%20height%3D%2711%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2795%27%20y%3D%2795%27%20width%3D%275%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%270%27%20width%3D%2714%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%275%27%20width%3D%2714%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2711%27%20width%3D%2714%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2784%27%20width%3D%2714%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2789%27%20width%3D%2714%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2795%27%20width%3D%2714%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%270%27%20width%3D%2728%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%275%27%20width%3D%2728%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%2711%27%20width%3D%2728%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%2784%27%20width%3D%2728%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%2789%27%20width%3D%2728%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2736%27%20y%3D%2795%27%20width%3D%2728%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%270%27%20width%3D%2714%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%275%27%20width%3D%2714%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%2711%27%20width%3D%2714%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%2784%27%20width%3D%2714%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%2789%27%20width%3D%2714%27%20height%3D%276%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2770%27%20y%3D%2795%27%20width%3D%2714%27%20height%3D%275%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2716%27%20width%3D%275%27%20height%3D%2768%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%275%27%20y%3D%2716%27%20width%3D%276%27%20height%3D%2768%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2711%27%20y%3D%2716%27%20width%3D%275%27%20height%3D%2768%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2795%27%20y%3D%2716%27%20width%3D%275%27%20height%3D%2768%27%20fill%3D%27%23767acf%27%2F%3E%3Crect%20x%3D%2789%27%20y%3D%2716%27%20width%3D%276%27%20height%3D%2768%27%20fill%3D%27%23ffffff%27%2F%3E%3Crect%20x%3D%2784%27%20y%3D%2716%27%20width%3D%275%27%20height%3D%2768%27%20fill%3D%27%23767acf%27%2F%3E%3C%2Fsvg%3E") 16 / 16px / 11px stretch; }
 
 /* v2.39 (wallpaper): latar tema Pixel = wallpaper pixel-art malam
    (Ridwan kirim gambar: langit ungu gelap + grid halus + awan pixel
@@ -2307,15 +2307,15 @@ button:active {
    tanpa sambungan) sementara overlay tetap buram. Kartu dialog tetap
    latar biru sendiri (kontras teks >= 4.5:1).
    Hanya tema pixel; tema lain, chat, voice/TTS tidak disentuh. */
-/* v2.41: varian emas — emas pindah ke lapis TENGAH (menggantikan putih):
-   dalam gelap 4px + tengah emas 6px + luar gelap 4px. Aturan ini kini
-   mengatur border juga (border 4px #0d0d2b); dulu hanya box-shadow
-   dan border emas datang dari v2.38. Emas vs gelap 10.18:1, emas vs
-   biru user 6.70:1/8.92:1, emas vs putih 1.86:1 (tidak pernah
-   berdampingan). */
+/* v2.42: varian emas — lapis TENGAH emas, lapis dalam/luar mid-tone
+   #767acf: dalam 5px + tengah emas 6px + luar 5px (border 5px solid
+   #767acf). Emas vs mid-tone 2.07:1 (luminansi) tapi hue berlawanan
+   (emas hangat ~38° vs lavender dingin 237°) sehingga pita emas 6px
+   tetap terbaca jelas; emas vs biru user 6.70:1/8.92:1, emas vs putih
+   1.86:1 (tidak pernah berdampingan). */
 [data-theme="pixel"] .user .message-bubble,
 [data-theme="pixel"] .persona-chip.active,
-[data-theme="pixel"] .scene-btn.active { border: 4px solid #0d0d2b; box-shadow: 0 0 0 6px #f2b25c, 0 0 0 10px #0d0d2b, 4px 4px 0 2px rgba(0, 0, 0, 0.45); }
+[data-theme="pixel"] .scene-btn.active { border: 5px solid #767acf; box-shadow: 0 0 0 6px #f2b25c, 0 0 0 11px #767acf, 4px 4px 0 2px rgba(0, 0, 0, 0.45); }
 /* v2.40: wallpaper juga di halaman Profil (wallpaper yang sama dengan
    body — fixed + cover + center — supaya sejajar persis dengan
    wallpaper body; fallback #191233 kalau gambar gagal dimuat). */
@@ -2354,6 +2354,49 @@ button:active {
    3px); pita luar gelap 0-4, putih 4-10, dalam gelap 10-14; celah
    tetap di x 30-36 & 64-70; pita bawah utuh di dalam viewBox
    (y 86-100) — bug v2.39 yang diperbaiki v2.40 tidak kambuh.
+   Hanya tema pixel; tema lain, chat, voice/TTS tidak disentuh. */
+
+/* --- v2.42: frame rangkap tiga, CARA BEDA — garis warna TENGAH ---
+   DIAGNOSIS (cek browser live setelah deploy v2.41): frame v2.41
+   (dalam hampir-hitam #0d0d2b 4px + tengah putih 6px + luar hampir-
+   hitam 4px, gelap-vs-putih 18.93:1) MASIH terbaca sebagai SATU garis
+   terang pada ukuran normal; tepi atas bubble user hanya satu pita
+   emas ~6px, bubble Rin satu pita abu-abu ~6px + satu lapis gelap.
+   AUDIT v2.42 membuktikan TIDAK ADA BUG CLIPPING: (1) nilai EFEKTIF
+   (mini-kaskade) .message-bubble adalah tumpukan PENUH 4/6/4 — tidak
+   ada aturan sesudah aturan frame yang menimpa border/box-shadow/
+   clip-path bubble kecuali aturan varian emas yang disengaja; (2)
+   clip-path +-14px lebih besar dari spread bayangan luar 10px; (3)
+   tidak ada overflow/clip-path pada .message/.message-body, dan
+   #messages overflow-y:auto hanya memotong di tepi scrollport.
+   KESIMPULAN: pita ~6px yang terukur = HANYA lapis tengah yang
+   terlihat, karena kedua lapis gelap memang tidak terlihat (dalam
+   #0d0d2b vs dialog #000080 1.18:1, luar vs halaman #191233 1.06:1).
+   Arah "makin gelap" (v2.41) salah arah: garis gelap TIDAK AKAN
+   PERNAH terbaca di atas latar gelap — tiap garis harus kontras
+   dengan KEDUA tetangganya.
+   PERBAIKAN: lapis dalam/luar diganti lavender mid-tone #767acf
+   (hue 237°, L=0.2228) — jelas lebih terang dari biru dialog dan
+   ungu halaman, jelas lebih gelap dari putih. Kontras WCAG semua
+   pasangan standar >= 3.69:1: vs halaman #191233 4.64:1, vs dialog
+   #000080 4.16:1, vs dialog #000040 5.08:1, vs inset #000060 4.67:1,
+   vs putih 3.85:1, vs surface #241a3f 4.21:1, vs soft #2f2350
+   3.69:1, vs biru user #1a1a9e 3.24:1 / #0d0d66 4.31:1.
+   Tebal: dalam 5px + tengah putih 6px + luar 5px (total pita 16px);
+   clip-path diperluas ke +-18px (spread bayangan luar 11px + margin 7px).
+   CATATAN JUJUR — varian emas: "emas vs mid-tone >= 3:1" TIDAK BISA
+   dipenuhi bersamaan dengan "mid vs dialog >= 3:1" (bukti: mid vs
+   dialog >= 3 butuh Lm >= 0.1468, emas vs mid >= 3 butuh
+   Lm <= 0.1383 — saling lepas). Frame standar diprioritaskan;
+   emas vs mid-tone = 2.07:1 luminansi + hue berlawanan (38° vs
+   237°) sehingga pita emas 6px tetap terbaca jelas.
+   VARIAN EMAS: dalam mid-tone 5px + tengah emas 6px + luar mid-tone
+   5px (border 5px solid #767acf).
+   TILE BERCELAH dibangun ulang ke 5/6/5: slice 16, lebar 16px,
+   outset 11px, border 5px transparent (dulu 14 / 14px / 10px, border
+   4px); pita luar mid-tone 0-5, putih 5-11, dalam mid-tone 11-16;
+   celah tetap di x 30-36 & 64-70; pita bawah utuh di dalam viewBox
+   (y 84-100) — bug v2.39 yang diperbaiki v2.40 tidak kambuh.
    Hanya tema pixel; tema lain, chat, voice/TTS tidak disentuh. */
 
 /* --- scrollbar --- */

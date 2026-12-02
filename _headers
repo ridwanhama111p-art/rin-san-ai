@@ -1,0 +1,28 @@
+# v2.44: security headers untuk Cloudflare Pages (rin-san-ai.pages.dev).
+# GitHub Pages mengabaikan file _headers, jadi github.io tetap tanpa
+# header ini — wajar, bukan masalah.
+# AUDIT (script.js + index.html + Style.css, basis v2.43):
+# - Satu-satunya fetch: WORKER_URL https://rin-san.ridwanhama111p.workers.dev
+#   (chat ~baris 1181, /tts ~baris 2516). Tidak ada origin lain di mana pun.
+# - Suara: /tts -> blob -> URL.createObjectURL -> new Audio(url)
+#   (media blob:). Fallback Google TTS pakai speechSynthesis lokal
+#   (tanpa jaringan).
+# - Gambar lampiran: FileReader.readAsDataURL + canvas.toDataURL -> data:
+#   (img.src = data:, previewImg.src = dataUrl). Avatar lokal (rin.jpg).
+# - Font: asteroid-blaster.ttf lokal (@font-face). Tanpa font eksternal.
+# - Inline handler ~50x onclick/onkeydown/oninput/onchange di index.html
+#   -> script-src HARUS 'unsafe-inline', kalau tidak semua tombol mati.
+# - 12 atribut style="..." (dot tema) -> style-src HARUS 'unsafe-inline'.
+# - Mikrofon: SpeechRecognition (tombol mic). Kamera: input file
+#   capture="environment" (popup lampiran "Kamera") -> keduanya (self),
+#   TIDAK boleh dimatikan. clipboard.writeText dipakai (Salin) -> tidak
+#   dibatasi. getUserMedia tidak dipakai di mana pun.
+# - Tanpa <form>, tanpa window.open/target=_blank, tanpa <style> blok.
+#   Satu-satunya <script> adalah <script src="script.js"> (same-origin).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://rin-san.ridwanhama111p.workers.dev; frame-ancestors 'self'; object-src 'none'; base-uri 'self'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), payment=(), usb=()

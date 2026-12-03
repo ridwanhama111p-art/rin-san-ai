@@ -1,9 +1,14 @@
 # v2.44: security headers untuk Cloudflare Pages (rin-san-ai.pages.dev).
+# v2.45.1: connect-src + origin Worker pengingat (perbaiki blokir CSP v2.45).
 # GitHub Pages mengabaikan file _headers, jadi github.io tetap tanpa
 # header ini — wajar, bukan masalah.
 # AUDIT (script.js + index.html + Style.css, basis v2.43):
-# - Satu-satunya fetch: WORKER_URL https://rin-san.ridwanhama111p.workers.dev
-#   (chat ~baris 1181, /tts ~baris 2516). Tidak ada origin lain di mana pun.
+# - Fetch: WORKER_URL https://rin-san.ridwanhama111p.workers.dev
+#   (chat ~baris 1181, /tts ~baris 2516) + REMINDERS_URL
+#   https://rin-reminders.ridwanhama111p.workers.dev (v2.45 Pengingat).
+#   v2.45.1: origin pengingat WAJIB ada di connect-src CSP, kalau tidak
+#   browser memblokir fetch pengingat (aplikasi "belum terhubung" padahal
+#   Worker-nya hidup — buka URL Worker langsung tetap jalan).
 # - Suara: /tts -> blob -> URL.createObjectURL -> new Audio(url)
 #   (media blob:). Fallback Google TTS pakai speechSynthesis lokal
 #   (tanpa jaringan).
@@ -20,7 +25,7 @@
 # - Tanpa <form>, tanpa window.open/target=_blank, tanpa <style> blok.
 #   Satu-satunya <script> adalah <script src="script.js"> (same-origin).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://rin-san.ridwanhama111p.workers.dev; frame-ancestors 'self'; object-src 'none'; base-uri 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://rin-san.ridwanhama111p.workers.dev https://rin-reminders.ridwanhama111p.workers.dev; frame-ancestors 'self'; object-src 'none'; base-uri 'self'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff

@@ -31,6 +31,8 @@ const MEMORY_MAX = 40;
 const VOICE_KEY = "rinVoiceOn"; // v2: kunci lama (boolean) — v2.33 hanya dibaca saat migrasi
 const VOICE_MODE_KEY = "rinVoiceMode"; // v2.33: mode suara Rin ("mati"|"acak"|"selalu"), default "acak"
 const VOICE_MODES = ["mati", "acak", "selalu"]; // v2.33: urutan siklus tombol suara
+const STICKER_MODE_KEY = "rinStickerMode"; // v2.46: mode stiker Rin ("mati"|"acak"|"selalu"), default "acak"
+const STICKER_MODES = ["mati", "acak", "selalu"]; // v2.46: urutan siklus tombol stiker
 const SPEED_KEY = "rinVoiceSpeed"; // v2.9.1: kecepatan suara Rin, 0.7–1.2, default 1.0
 const SPEED_MIN = 0.7; // v2.9.1: batas ElevenLabs voice_settings.speed
 const SPEED_MAX = 1.2;
@@ -91,6 +93,7 @@ const SVG_ICONS = {
     star: '<path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/>',
     check: '<path d="M9.5 16.5L5 12l-1.4 1.4L9.5 19.3 20 8.8 18.6 7.4z"/>',
     bell: '<path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>',
+    sticker: '<path fill-rule="evenodd" d="M7 2.5h10c2.5 0 4.5 2 4.5 4.5v10c0 2.5-2 4.5-4.5 4.5H7c-2.5 0-4.5-2-4.5-4.5V7c0-2.5 2-4.5 4.5-4.5zM9.3 9.3c.8 0 1.5.7 1.5 1.5s-.7 1.5-1.5 1.5-1.5-.7-1.5-1.5.7-1.5 1.5-1.5zM14.7 9.3c.8 0 1.5.7 1.5 1.5s-.7 1.5-1.5 1.5-1.5-.7-1.5-1.5.7-1.5 1.5-1.5zM8.3 14.6c1 2.2 2.2 3.3 3.7 3.3s2.7-1.1 3.7-3.3c.2-.4-.2-.9-.6-.6-.8 1.6-1.9 2.5-3.1 2.5s-2.3-.9-3.1-2.5c-.4-.3-.8.2-.6.6z"/>',
 };
 function refreshStaticIcons() {
     // Isi ulang semua ikon statis di index.html + ikon popup lampiran
@@ -123,6 +126,7 @@ function setVoicePlayIcon(btn, state) {
 }
 
 let voiceMode = "acak"; // v2.33: mode suara Rin — "mati" | "acak" | "selalu" (default "acak")
+let stickerMode = "acak"; // v2.46: mode stiker Rin — "mati" | "acak" | "selalu" (default "acak")
 let voiceSpeed = 1; // v2.9.1: kecepatan suara Rin (dikirim ke /tts; dipakai juga fallback Google)
 let voiceSpeedWrapEl = null; // v2.9.1: pembungkus slider kecepatan suara (dibangun sekali)
 let voiceStability = 0.5; // v2.9.2: ekspresif suara Rin (dikirim ke /tts; Google fallback tidak punya stability)
@@ -637,9 +641,9 @@ function renderChat() {
         // v2.34: pesan lama tanpa field voice dianggap teks biasa (tanpa
         // player/tombol speaker); hanya voice:true yang dapat keduanya.
         if (m.img) {
-            addMessage(m.name, m.caption || "", m.type, m.time, m.img, false, m.id, face, m.voice === true);
+            addMessage(m.name, m.caption || "", m.type, m.time, m.img, false, m.id, face, m.voice === true, m.sticker === true);
         } else {
-            addMessage(m.name, m.text, m.type, m.time, null, false, m.id, face, m.voice === true);
+            addMessage(m.name, m.text, m.type, m.time, null, false, m.id, face, m.voice === true, m.sticker === true);
         }
         history.push({
             role: m.type === "user" ? "user" : "assistant",
@@ -856,7 +860,7 @@ function loadTheme() {
    8. Pesan di layar
    ================================================================ */
 
-function addMessage(name, text, type, savedTime, imgSrc, animate, msgId, mood, hasVoice) {
+function addMessage(name, text, type, savedTime, imgSrc, animate, msgId, mood, hasVoice, hasSticker) {
     let messages = $("messages");
 
     let row = document.createElement("div");
@@ -951,6 +955,16 @@ function addMessage(name, text, type, savedTime, imgSrc, animate, msgId, mood, h
 
     body.appendChild(sender);
     body.appendChild(bubble);
+    // v2.46: stiker Rin — muka besar sesuai mood di bawah bubble.
+    // Undian dihitung sekali sebelum render (willSticker) dan disimpan
+    // sebagai field sticker di pesan, seperti pola voice v2.34.
+    // Di luar bubble: stiker tetap tampil walau balasan jadi voice-only.
+    if (type === "rin" && text && hasSticker) {
+        let st = document.createElement("div");
+        st.className = "message-sticker sprite pop";
+        setFace(st, mood || "santai");
+        body.appendChild(st);
+    }
     body.appendChild(footer);
     row.appendChild(body);
 
@@ -1319,8 +1333,10 @@ async function sendMessage() {
         // v2.34: undian auto-speak dihitung SEKALI sebelum render, supaya
         // hasil undian yang sama dipakai untuk player/tombol + pemutaran.
         let willSpeak = ok && shouldSpeak();
+        // v2.46: undian stiker dihitung sekali, seperti undian suara.
+        let willSticker = ok && shouldSticker();
         let rinId = ok ? newId() : null;
-        let rinRow = addMessage("Rin-san", reply, "rin", null, null, true, rinId, chat.mood, willSpeak);
+        let rinRow = addMessage("Rin-san", reply, "rin", null, null, true, rinId, chat.mood, willSpeak, willSticker);
 
         if (ok) {
             chat.messages.push({
@@ -1330,6 +1346,7 @@ async function sendMessage() {
                 mood: chat.mood,
                 type: "rin",
                 voice: willSpeak,
+                sticker: willSticker,
                 time: rinRow.querySelector(".message-time").textContent
             });
         }
@@ -1567,12 +1584,14 @@ function toggleAcc(which) {
     // v2: peta accordion — persona / memory / backup (suara & cadangan)
     // v2.4-adegan: + scene
     // v2.45-pengingat: + reminder
+    // v2.46-stiker: + sticker
     let map = {
         persona: { body: "accPersona", head: "accPersonaHead" },
         memory: { body: "accMemory", head: "accMemoryHead" },
         backup: { body: "accBackup", head: "accBackupHead" },
         scene: { body: "accScene", head: "accSceneHead" },
-        reminder: { body: "accReminder", head: "accReminderHead" }
+        reminder: { body: "accReminder", head: "accReminderHead" },
+        sticker: { body: "accSticker", head: "accStickerHead" }
     };
     let entry = map[which];
     if (!entry) return;
@@ -1599,6 +1618,8 @@ function toggleAcc(which) {
             renderScenes();
         } else if (which === "reminder") {
             loadReminders();
+        } else if (which === "sticker") {
+            renderStickerToggle();
         }
     }
 }
@@ -1779,8 +1800,9 @@ async function checkRemindersDue() {
     due.forEach(function (r) {
         shown[r.id] = r.nextFire;
         let willSpeak = shouldSpeak();
+        let willSticker = shouldSticker();
         let rinId = newId();
-        let rinRow = addMessage("Rin-san", r.message, "rin", null, null, true, rinId, chat.mood, willSpeak);
+        let rinRow = addMessage("Rin-san", r.message, "rin", null, null, true, rinId, chat.mood, willSpeak, willSticker);
         chat.messages.push({
             id: rinId,
             name: "Rin-san",
@@ -1788,6 +1810,7 @@ async function checkRemindersDue() {
             mood: chat.mood,
             type: "rin",
             voice: willSpeak,
+            sticker: willSticker,
             time: rinRow.querySelector(".message-time").textContent
         });
         if (willSpeak) speakRin(r.message, rinId);
@@ -2290,7 +2313,8 @@ function exportBackup() {
         rinTheme: theme,
         rinMemoryOn: memoryOn,
         rinVoiceOn: voiceMode !== "mati",
-        rinVoiceMode: voiceMode
+        rinVoiceMode: voiceMode,
+        rinStickerMode: stickerMode
     };
     let blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     let url = URL.createObjectURL(blob);
@@ -2391,6 +2415,7 @@ function doImportBackup() {
     // v2.33: mode baru diutamakan; backup lama (boolean) dipetakan:
     // true -> "acak", false -> "mati".
     if (typeof data.rinVoiceMode === "string" && (data.rinVoiceMode === "mati" || data.rinVoiceMode === "acak" || data.rinVoiceMode === "selalu")) voiceMode = data.rinVoiceMode;
+    if (typeof data.rinStickerMode === "string" && (data.rinStickerMode === "mati" || data.rinStickerMode === "acak" || data.rinStickerMode === "selalu")) stickerMode = data.rinStickerMode;
     else if (typeof data.rinVoiceOn === "boolean") voiceMode = data.rinVoiceOn ? "acak" : "mati";
     let theme = (typeof data.rinTheme === "string" && data.rinTheme) ? data.rinTheme : null;
     try {
@@ -2398,6 +2423,7 @@ function doImportBackup() {
         saveMemory();
         localStorage.setItem(PERSONA_KEY, JSON.stringify(persona));
         localStorage.setItem(VOICE_MODE_KEY, voiceMode);
+        localStorage.setItem(STICKER_MODE_KEY, stickerMode);
         localStorage.setItem(VOICE_KEY, voiceMode !== "mati" ? "1" : "0");
         if (theme) localStorage.setItem(THEME_KEY, theme);
     } catch (e) {}
@@ -2414,6 +2440,7 @@ function doImportBackup() {
     updateMsgSearchCount();
 
     renderVoiceToggle();
+    renderStickerToggle();
     renderChat();
     renderList();
     renderMemory();
@@ -2454,6 +2481,31 @@ function saveVoice() {
         // v2.33: kunci lama tetap ditulis (turunan mode) supaya backup /
         // versi lama yang membaca boolean tetap masuk akal.
         localStorage.setItem(VOICE_KEY, voiceMode !== "mati" ? "1" : "0");
+    } catch (e) {}
+}
+/* --- v2.46: Stiker Rin — muka besar sesuai mood, kadang-kadang --- */
+// "selalu" -> selalu; "acak" -> 50/50 per balasan; "mati" -> tidak.
+function shouldSticker() {
+    if (stickerMode === "selalu") return true;
+    if (stickerMode === "acak") return Math.random() < 0.5;
+    return false;
+}
+function loadStickerMode() {
+    try {
+        let saved = localStorage.getItem(STICKER_MODE_KEY);
+        if (saved === "mati" || saved === "acak" || saved === "selalu") {
+            stickerMode = saved;
+        } else {
+            // v2.46: tidak ada key (fresh install) -> default "acak".
+            stickerMode = "acak";
+        }
+    } catch (e) {
+        stickerMode = "acak";
+    }
+}
+function saveStickerMode() {
+    try {
+        localStorage.setItem(STICKER_MODE_KEY, stickerMode);
     } catch (e) {}
 }
 /* v2.9.1: kecepatan suara Rin (slider di Settings). Disimpan di
@@ -2660,6 +2712,21 @@ function toggleVoice() {
     if (voiceMode === "mati") stopSpeaking();
     renderVoiceToggle();
     showToast("Suara Rin " + voiceMode);
+}
+function renderStickerToggle() {
+    let b = $("stickerToggle");
+    if (!b) return;
+    b.textContent = "Stiker Rin: " + (stickerMode === "acak" ? "Acak" : stickerMode === "selalu" ? "Selalu" : "Mati");
+    b.classList.toggle("on", stickerMode !== "mati");
+}
+function toggleSticker() {
+    // v2.46: satu ketukan pindah ke mode berikut (Mati -> Acak ->
+    // Selalu -> Mati), seperti tombol suara v2.33.
+    let i = STICKER_MODES.indexOf(stickerMode);
+    stickerMode = STICKER_MODES[(i + 1) % STICKER_MODES.length];
+    saveStickerMode();
+    renderStickerToggle();
+    showToast("Stiker Rin " + stickerMode);
 }
 function pickRinVoice() {
     if (typeof speechSynthesis === "undefined" || !speechSynthesis.getVoices) return null;
@@ -3255,11 +3322,13 @@ loadStore();
 loadPersona();
 loadMemory();
 loadVoice(); // v2
+loadStickerMode(); // v2.46
 loadVoiceSpeed(); // v2.9.1
 loadVoiceStability(); // v2.9.2
 loadMoodVoice(); // v2.9.3
 initReminders(); // v2.45
 renderVoiceToggle(); // v2
+renderStickerToggle(); // v2.46
 if (typeof speechSynthesis !== "undefined" && speechSynthesis.addEventListener) {
     // v2: daftar suara kadang baru terisi belakangan (async)
     speechSynthesis.addEventListener("voiceschanged", function () { pickRinVoice(); });

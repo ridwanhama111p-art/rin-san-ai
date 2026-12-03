@@ -121,6 +121,26 @@
         <button class="acc-save" onclick="triggerImportBackup()"><span class="static-icon" data-icon="upload"></span> Impor cadangan (JSON)</button>
         <input type="file" id="importFile" accept=".json,application/json" hidden onchange="importBackupFile(this)">
     </div>
+
+    <button id="accReminderHead" class="acc-head" onclick="toggleAcc('reminder')">
+        <span><span class="static-icon" data-icon="bell"></span> Pengingat</span><span class="acc-arrow">&gt;</span>
+    </button>
+    <div id="accReminder" class="acc-body">
+        <p class="backup-note">Rin ngingetin lewat notifikasi HP, walau aplikasinya ketutup. Butuh Worker pengingat + aplikasi ntfy di HP (gratis, tanpa akun). Ketuk notifnya buat buka Rin-san.</p>
+        <p id="reminderStatus" class="backup-note"></p>
+        <div id="reminderList" class="memory-list"></div>
+        <div class="memory-add">
+            <input type="time" id="reminderTime" value="05:30">
+            <select id="reminderRepeat" class="reminder-select">
+                <option value="daily">Setiap hari</option>
+                <option value="once">Sekali saja</option>
+            </select>
+        </div>
+        <div class="memory-add">
+            <input type="text" id="reminderText" maxlength="120" placeholder="Pesan, mis. Bangun, dek!">
+            <button class="acc-save reminder-add-btn" onclick="addReminder()">Tambah</button>
+        </div>
+    </div>
 </div>
 
 <div id="renameBox" class="confirm-overlay">

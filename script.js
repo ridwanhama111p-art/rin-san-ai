@@ -14,6 +14,12 @@
    ================================================================ */
 
 const WORKER_URL = "https://rin-san.ridwanhama111p.workers.dev";
+// v2.45: Worker pengingat terpisah (rin-reminders) — kirim notifikasi
+// push lewat ntfy walau aplikasi ketutup. Dibuat di dashboard
+// Cloudflare (lihat README-SETUP.md di folder v2.45-reminders).
+const REMINDERS_URL = "https://rin-reminders.ridwanhama111p.workers.dev";
+const REMINDER_CACHE_KEY = "rinReminders";
+const REMINDER_SHOWN_KEY = "rinRemindersShown"; // {id: nextFire yang sudah ditampilkan di aplikasi}
 const STORE_KEY = "rinChats";
 const THEME_KEY = "rinTheme";
 // v2.43: 12 tema yang tersisa (tema Pixel dihapus) — dipakai guard setTheme().
@@ -84,6 +90,7 @@ const SVG_ICONS = {
     rain: '<circle cx="8" cy="10.5" r="4"/><circle cx="13" cy="7.5" r="4.5"/><circle cx="17.5" cy="10.5" r="3.5"/><rect x="4.5" y="10.5" width="16" height="3.5" rx="1.5"/><rect x="8" y="17" width="2" height="4.5" rx="1"/><rect x="12" y="17" width="2" height="4.5" rx="1"/><rect x="16" y="17" width="2" height="4.5" rx="1"/>',
     star: '<path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z"/>',
     check: '<path d="M9.5 16.5L5 12l-1.4 1.4L9.5 19.3 20 8.8 18.6 7.4z"/>',
+    bell: '<path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>',
 };
 function refreshStaticIcons() {
     // Isi ulang semua ikon statis di index.html + ikon popup lampiran
@@ -1559,11 +1566,13 @@ function toggleSettings(open) {
 function toggleAcc(which) {
     // v2: peta accordion — persona / memory / backup (suara & cadangan)
     // v2.4-adegan: + scene
+    // v2.45-pengingat: + reminder
     let map = {
         persona: { body: "accPersona", head: "accPersonaHead" },
         memory: { body: "accMemory", head: "accMemoryHead" },
         backup: { body: "accBackup", head: "accBackupHead" },
-        scene: { body: "accScene", head: "accSceneHead" }
+        scene: { body: "accScene", head: "accSceneHead" },
+        reminder: { body: "accReminder", head: "accReminderHead" }
     };
     let entry = map[which];
     if (!entry) return;
@@ -1588,7 +1597,213 @@ function toggleAcc(which) {
             renderVoiceToggle();
         } else if (which === "scene") {
             renderScenes();
+        } else if (which === "reminder") {
+            loadReminders();
         }
+    }
+}
+
+
+/* =================================================================
+   12a. Pengingat (v2.45) — notifikasi push walau aplikasi ketutup.
+   Pengingat disimpan di Worker rin-reminders (KV); Worker itu yang
+   ngecek tiap menit (Cron) dan ngirim ke ntfy.sh -> aplikasi ntfy
+   di HP. Aplikasi ini cuma bikin/lihat/hapus pengingat + echo di
+   dalam aplikasi kalau pas kebuka (pesan Rin + suara, jalur biasa).
+   ================================================================ */
+
+let remindersCache = [];
+let remindersReady = false; // true kalau Worker pengingat bisa dihubungi
+let reminderTimer = null;
+
+function remindersApi(path, options) {
+    return fetch(REMINDERS_URL + path, options);
+}
+
+async function loadReminders() {
+    try {
+        let r = await remindersApi("/reminders");
+        if (!r.ok) throw new Error("reminders-http-" + r.status);
+        let data = await r.json();
+        remindersCache = Array.isArray(data.reminders) ? data.reminders : [];
+        remindersReady = true;
+        try { localStorage.setItem(REMINDER_CACHE_KEY, JSON.stringify(remindersCache)); } catch (e) {}
+    } catch (e) {
+        remindersReady = false;
+        // Pakai cache lokal supaya daftar tetap kelihatan walau offline
+        // atau Worker pengingat belum disiapkan.
+        try {
+            let s = JSON.parse(localStorage.getItem(REMINDER_CACHE_KEY));
+            if (Array.isArray(s)) remindersCache = s;
+        } catch (e2) {}
+    }
+    renderReminders();
+}
+
+function loadRemindersCache() {
+    try {
+        let s = JSON.parse(localStorage.getItem(REMINDER_CACHE_KEY));
+        if (Array.isArray(s)) remindersCache = s;
+    } catch (e) {}
+}
+
+function reminderTimeLabel(nextFire) {
+    let d = new Date(nextFire);
+    return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }) + " " +
+        d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+function renderReminders() {
+    let box = $("reminderList");
+    let st = $("reminderStatus");
+    if (!box) return;
+    if (st) {
+        st.textContent = remindersReady
+            ? "Terhubung ke Worker pengingat. Notifikasi dikirim lewat aplikasi ntfy di HP."
+            : "Worker pengingat belum terhubung — selesaikan langkah dashboard + aplikasi ntfy dulu (lihat panduan). Daftar di bawah ini dari simpanan terakhir.";
+    }
+    box.innerHTML = "";
+    if (!remindersCache.length) {
+        let p = document.createElement("p");
+        p.className = "memory-empty";
+        p.textContent = "Belum ada pengingat. Atur jam + pesan di bawah, mis. bangun pagi jam 05:30.";
+        box.appendChild(p);
+        return;
+    }
+    let sorted = remindersCache.slice().sort(function (a, b) { return a.nextFire - b.nextFire; });
+    sorted.forEach(function (r) {
+        let row = document.createElement("div");
+        row.className = "memory-item reminder-item" + (r.active === false ? " off" : "");
+        let time = document.createElement("span");
+        time.className = "reminder-time";
+        time.textContent = reminderTimeLabel(r.nextFire);
+        let txt = document.createElement("span");
+        txt.className = "reminder-text";
+        txt.textContent = r.message + (r.repeat === "daily" ? " • tiap hari" : " • sekali");
+        let tog = document.createElement("button");
+        tog.className = "reminder-toggle";
+        tog.textContent = r.active === false ? "Mati" : "Aktif";
+        tog.onclick = function () { toggleReminder(r.id, r.active !== false); };
+        let del = document.createElement("button");
+        del.className = "memory-del";
+        del.innerHTML = icon("trash");
+        del.onclick = function () { deleteReminder(r.id); };
+        row.appendChild(time);
+        row.appendChild(txt);
+        row.appendChild(tog);
+        row.appendChild(del);
+        box.appendChild(row);
+    });
+}
+
+function reminderNextFire(hhmm) {
+    let parts = String(hhmm || "").split(":");
+    let h = parseInt(parts[0], 10), m = parseInt(parts[1], 10);
+    if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+    let d = new Date();
+    d.setHours(h, m, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+}
+
+async function addReminder() {
+    let timeEl = $("reminderTime"), textEl = $("reminderText"), repEl = $("reminderRepeat");
+    if (!timeEl || !textEl || !repEl) return;
+    let msg = textEl.value.trim();
+    if (!msg) { showToast("Tulis dulu pesannya, mis. Bangun, dek!"); return; }
+    let nextFire = reminderNextFire(timeEl.value);
+    if (!nextFire) { showToast("Jamnya belum dipilih"); return; }
+    try {
+        let r = await remindersApi("/reminders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: msg, nextFire: nextFire, repeat: repEl.value })
+        });
+        if (!r.ok) throw new Error("reminders-http-" + r.status);
+        textEl.value = "";
+        showToast("Pengingat disimpan: " + reminderTimeLabel(nextFire) + (repEl.value === "daily" ? " (tiap hari)" : ""));
+        await loadReminders();
+    } catch (e) {
+        showToast("Gagal simpan — Worker pengingat belum disiapkan / tidak terjangkau");
+    }
+}
+
+async function toggleReminder(id, currentlyActive) {
+    try {
+        let r = await remindersApi("/reminders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: id, active: !currentlyActive })
+        });
+        if (!r.ok) throw new Error("reminders-http-" + r.status);
+        await loadReminders();
+    } catch (e) {
+        showToast("Gagal ubah — Worker pengingat tidak terjangkau");
+    }
+}
+
+async function deleteReminder(id) {
+    try {
+        let r = await remindersApi("/reminders?id=" + encodeURIComponent(id), { method: "DELETE" });
+        if (!r.ok) throw new Error("reminders-http-" + r.status);
+        showToast("Pengingat dihapus");
+        await loadReminders();
+    } catch (e) {
+        showToast("Gagal hapus — Worker pengingat tidak terjangkau");
+    }
+}
+
+// Echo di dalam aplikasi: kalau aplikasi pas kebuka dan ada pengingat
+// yang jatuh tempo, Rin kirim pesannya sebagai pesan chat (jalur
+// balasan biasa — bubble + suara ikut mode Suara Rin). Notifikasi
+// ntfy tetap yang utama kalau aplikasi ketutup.
+async function checkRemindersDue() {
+    if (!remindersCache.length || sending) return;
+    let now = Date.now();
+    let shown = {};
+    try { shown = JSON.parse(localStorage.getItem(REMINDER_SHOWN_KEY)) || {}; } catch (e) {}
+    let maybeDue = remindersCache.filter(function (r) {
+        return r.active !== false && r.nextFire <= now && shown[r.id] !== r.nextFire;
+    });
+    if (!maybeDue.length) return;
+    // Segarkan dulu — Worker mungkin sudah kirim + majukan jadwal
+    // (harian), jadi echo tidak dobel dengan notifikasi ntfy.
+    await loadReminders();
+    now = Date.now();
+    let due = remindersCache.filter(function (r) {
+        return r.active !== false && r.nextFire <= now && shown[r.id] !== r.nextFire;
+    });
+    if (!due.length) return;
+    let chat = getActive();
+    if (!chat) return;
+    due.forEach(function (r) {
+        shown[r.id] = r.nextFire;
+        let willSpeak = shouldSpeak();
+        let rinId = newId();
+        let rinRow = addMessage("Rin-san", r.message, "rin", null, null, true, rinId, chat.mood, willSpeak);
+        chat.messages.push({
+            id: rinId,
+            name: "Rin-san",
+            text: r.message,
+            mood: chat.mood,
+            type: "rin",
+            voice: willSpeak,
+            time: rinRow.querySelector(".message-time").textContent
+        });
+        if (willSpeak) speakRin(r.message, rinId);
+    });
+    chat.messages = chat.messages.slice(-50);
+    chat.updated = Date.now();
+    saveStore();
+    renderList();
+    try { localStorage.setItem(REMINDER_SHOWN_KEY, JSON.stringify(shown)); } catch (e) {}
+}
+
+function initReminders() {
+    loadRemindersCache();
+    loadReminders();
+    if (typeof setInterval !== "undefined") {
+        reminderTimer = setInterval(checkRemindersDue, 30000);
     }
 }
 
@@ -3043,6 +3258,7 @@ loadVoice(); // v2
 loadVoiceSpeed(); // v2.9.1
 loadVoiceStability(); // v2.9.2
 loadMoodVoice(); // v2.9.3
+initReminders(); // v2.45
 renderVoiceToggle(); // v2
 if (typeof speechSynthesis !== "undefined" && speechSynthesis.addEventListener) {
     // v2: daftar suara kadang baru terisi belakangan (async)

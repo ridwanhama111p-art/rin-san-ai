@@ -1313,7 +1313,16 @@ async function sendMessage() {
             typingBubble.appendChild(dot);
         }
 
-        let reply = await getReply(text || "Aku kirim foto ini.", image);
+        // v2.47: perintah bangunin / batal / ngambek ditangani lokal
+        // (balasan kaleng, tanpa Worker chat). Balasan kaleng tetap
+        // masuk history supaya obrolan berikutnya nyambung.
+        let wake = await handleWakeUpOnSend(chat, text, image);
+        let reply;
+        if (wake && wake.canned) {
+            reply = wake.canned;
+        } else {
+            reply = await getReply(text || "Aku kirim foto ini.", image);
+        }
         // v2.2-stop: reply null = dibatalkan lewat tombol Stop. Pesan user
         // sudah tersimpan di atas; jangan tampilkan balasan Rin, jangan
         // simpan balasan, jangan bacakan TTS. Typing dots dihapus, tombol
@@ -1784,7 +1793,7 @@ async function checkRemindersDue() {
     let shown = {};
     try { shown = JSON.parse(localStorage.getItem(REMINDER_SHOWN_KEY)) || {}; } catch (e) {}
     let maybeDue = remindersCache.filter(function (r) {
-        return r.active !== false && r.nextFire <= now && shown[r.id] !== r.nextFire;
+        return r.active !== false && r.nextFire <= now && shown[r.id] !== r.nextFire && !isWakeUpReminder(r.id);
     });
     if (!maybeDue.length) return;
     // Segarkan dulu — Worker mungkin sudah kirim + majukan jadwal
@@ -1792,7 +1801,7 @@ async function checkRemindersDue() {
     await loadReminders();
     now = Date.now();
     let due = remindersCache.filter(function (r) {
-        return r.active !== false && r.nextFire <= now && shown[r.id] !== r.nextFire;
+        return r.active !== false && r.nextFire <= now && shown[r.id] !== r.nextFire && !isWakeUpReminder(r.id);
     });
     if (!due.length) return;
     let chat = getActive();
@@ -1829,6 +1838,411 @@ function initReminders() {
         reminderTimer = setInterval(checkRemindersDue, 30000);
     }
 }
+/* =================================================================
+   12c. Bangunin + Ngambek (v2.47)
+   Chat "Rin, besok bangunin aku jam 6:00" memasang jadwal bangun:
+   13 slot tiap 5 menit dari jam bangun sampai +60 menit. Tiap slot
+   = pengingat "sekali" di Worker rin-reminders (notifikasi ntfy
+   bunyi walau aplikasi ketutup) + pesan Rin di chat (disuntik
+   wakeUpTick; slot yang kelewat pas aplikasi ketutup tetap masuk
+   riwayat chat pas aplikasi dibuka). Kalau user balas chat di
+   jendela bangun, sisa slot dibatalkan (ack). Kalau sampai akhir
+   jendela tidak dibalas, Rin ngambek 10 menit sejak pesan user
+   berikutnya: balasan kaleng jutek + muka ngambek. Setelah 10
+   menit ngambek lewat, Rin ngobrol lagi tapi kesel — ngomel capek
+   bangunin, mood "kesal" diteruskan ke balasan normal berikutnya.
+   Perintah batal lewat chat juga didukung. Semua lokal (tanpa
+   ubah Worker); state di localStorage "rinWakeUp".
+   ================================================================ */
+
+const WAKEUP_KEY = "rinWakeUp";
+const WAKEUP_INTERVAL_MS = 5 * 60 * 1000;
+const WAKEUP_SPAN_MS = 60 * 60 * 1000;
+const WAKEUP_SULK_MS = 10 * 60 * 1000;
+const WAKE_CANCEL_REPLY = "Oke, gak jadi aku bangunin. Tidur yang nyenyak ya!";
+const WAKE_CANCEL_SULK_REPLY = "Hmph. Ya udah, gak jadi aku bangunin.";
+const WAKE_CANCEL_NONE_REPLY = "Lagi gak ada jadwal bangunin kok, dek.";
+const WAKE_SULK_BRUSH = [
+    "Hmph.",
+    "Gak mau ngobrol.",
+    "Bodo amat.",
+    "Hmph! Salah sendiri gak bangun.",
+    "Jangan ajak aku ngobrol dulu.",
+    "Hmph. Aku masih ngambek."
+];
+let wakeTimer = null;
+let wakeUpBusyN = 0; // >0 = tick/buat/hapus sedang jalan; tick lain menunggu
+
+function loadWakeUp() {
+    try {
+        let s = JSON.parse(localStorage.getItem(WAKEUP_KEY));
+        return (s && typeof s === "object" && Array.isArray(s.slots)) ? s : null;
+    } catch (e) { return null; }
+}
+function saveWakeUp(seq) {
+    try {
+        if (seq) localStorage.setItem(WAKEUP_KEY, JSON.stringify(seq));
+        else localStorage.removeItem(WAKEUP_KEY);
+    } catch (e) {}
+}
+function wakeClockLabel(ts) {
+    return new Date(ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+function wakeJamLabel(ts) {
+    let d = new Date(ts);
+    return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+function wakeSleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+function isWakeUpReminder(id) {
+    let seq = loadWakeUp();
+    if (!seq) return false;
+    return seq.slots.some(function (s) { return s.rid === id; });
+}
+
+function parseWakeUpRequest(text) {
+    let t = String(text || "").toLowerCase();
+    if (!/(bangunin|bangunkan|banguni)[\s,]+(aku|gue|gua|jam|besok|nanti|dong|ya|plis|tolong)\b/.test(t)) return null;
+    let m = t.match(/jam\s*(\d{1,2})(?:[:.](\d{2}))?/);
+    if (!m) return null;
+    let h = parseInt(m[1], 10);
+    let min = m[2] ? parseInt(m[2], 10) : 0;
+    if (isNaN(h) || isNaN(min) || h > 23 || min > 59) return null;
+    if (/(sore|malam|siang)/.test(t) && h < 12) h += 12;
+    let d = new Date();
+    d.setHours(h, min, 0, 0);
+    if (/\bbesok\b/.test(t) || d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    let startToday = new Date();
+    startToday.setHours(0, 0, 0, 0);
+    return { wakeTime: d.getTime(), tomorrow: d.getTime() >= startToday.getTime() + 86400000 };
+}
+
+function parseWakeUpCancel(text) {
+    let t = String(text || "").toLowerCase();
+    return /(batal|gak jadi|ga jadi|nggak jadi|ngga jadi|tidak jadi)[^.!?]{0,24}bangun/.test(t) ||
+        /bangun[^.!?]{0,24}(batal|gak jadi|ga jadi|nggak jadi|ngga jadi|tidak jadi)/.test(t) ||
+        /(gak usah|ga usah|nggak usah|ngga usah|tidak usah|jangan)\s+(bangunin|bangunkan|banguni)/.test(t);
+}
+
+function wakeUpSlotMessages(wakeTime, endTime) {
+    let T = wakeJamLabel(wakeTime), E = wakeJamLabel(endTime);
+    return [
+        "Bangun, dek! Udah jam " + T + ".",
+        "Dek, bangun! Udah jam " + wakeJamLabel(wakeTime + 5 * 60000) + ".",
+        "Masih tidur? Bangun!",
+        "Bangun sekarang, jangan malas!",
+        "Udah jam " + wakeJamLabel(wakeTime + 20 * 60000) + ", bangun!",
+        "Dek! Bangun!",
+        "Setengah jam udah lewat, bangun!",
+        "Bangun! Nanti kesiangan!",
+        "Kamu ini susah banget dibangunin...",
+        "Bangun! 15 menit lagi jam " + E + "!",
+        "Dek, serius, bangun sekarang!",
+        "5 menit lagi jam " + E + ", bangun!",
+        "JAM " + E + "! Kamu gak bangun-bangun!"
+    ];
+}
+
+async function postWakeUpReminder(slot) {
+    try {
+        let r = await remindersApi("/reminders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: slot.msg, nextFire: slot.t, repeat: "once" })
+        });
+        if (!r.ok) return null;
+        let data = await r.json();
+        return (data && data.reminder && data.reminder.id) ? data.reminder.id : null;
+    } catch (e) { return null; }
+}
+
+function markWakeUpShown(seq) {
+    try {
+        let shown = {};
+        try { shown = JSON.parse(localStorage.getItem(REMINDER_SHOWN_KEY)) || {}; } catch (e) {}
+        seq.slots.forEach(function (s) { if (s.rid) shown[s.rid] = s.t; });
+        localStorage.setItem(REMINDER_SHOWN_KEY, JSON.stringify(shown));
+    } catch (e) {}
+}
+
+async function fetchWakeUpReminderList() {
+    try {
+        let r = await remindersApi("/reminders");
+        if (!r.ok) return null;
+        let data = await r.json();
+        return Array.isArray(data.reminders) ? data.reminders : [];
+    } catch (e) { return null; }
+}
+
+async function deleteWakeUpReminders(seq, onlyFuture) {
+    wakeUpBusyN++;
+    try {
+    let now = Date.now();
+    let targets = seq.slots.filter(function (s) { return s.rid && (!onlyFuture || s.t > now); });
+    for (let s of targets) {
+        try { await remindersApi("/reminders?id=" + encodeURIComponent(s.rid), { method: "DELETE" }); } catch (e) {}
+        await wakeSleep(200);
+    }
+    if (!targets.length) return;
+    let list = await fetchWakeUpReminderList();
+    if (!list) return;
+    let left = targets.filter(function (s) { return list.some(function (r) { return r.id === s.rid; }); });
+    for (let s of left) {
+        try { await remindersApi("/reminders?id=" + encodeURIComponent(s.rid), { method: "DELETE" }); } catch (e) {}
+        await wakeSleep(200);
+    }
+    } finally {
+        wakeUpBusyN--;
+    }
+}
+
+async function createWakeUpSequence(chatId, wakeTime) {
+    wakeUpBusyN++;
+    try {
+    let old = loadWakeUp();
+    if (old) await deleteWakeUpReminders(old, false);
+    let endTime = wakeTime + WAKEUP_SPAN_MS;
+    let msgs = wakeUpSlotMessages(wakeTime, endTime);
+    let slots = [];
+    for (let i = 0; i <= 12; i++) {
+        slots.push({ t: wakeTime + i * WAKEUP_INTERVAL_MS, msg: msgs[i], rid: null, injected: false });
+    }
+    let seq = { chatId: chatId, wakeTime: wakeTime, endTime: endTime, slots: slots, acked: false, sulkPending: false, sulkUntil: 0 };
+    saveWakeUp(seq);
+    // Buat pengingat satu-satu dengan jeda; balapan baca-ubah-tulis KV
+    // pernah menghilangkan satu pengingat, jadi verifikasi + buat
+    // ulang yang hilang (tick juga self-heal slot masa depan).
+    for (let s of slots) { s.rid = await postWakeUpReminder(s); await wakeSleep(250); }
+    let list = await fetchWakeUpReminderList();
+    if (list) {
+        for (let s of slots) {
+            if (!s.rid || !list.some(function (r) { return r.id === s.rid; })) {
+                s.rid = await postWakeUpReminder(s);
+                await wakeSleep(250);
+            }
+        }
+    }
+    saveWakeUp(seq);
+    markWakeUpShown(seq);
+    loadReminders();
+    return seq;
+    } finally {
+        wakeUpBusyN--;
+    }
+}
+
+function injectWakeUpSlot(chat, seq, slot, idx, now) {
+    let fresh = now - slot.t < 120000;
+    let active = getActive();
+    let isActive = !!(active && active.id === chat.id);
+    let mood = idx < 6 ? "serius" : "kesal";
+    let rinId = newId();
+    let willSpeak = isActive && fresh && shouldSpeak();
+    let willSticker = isActive && fresh && shouldSticker();
+    if (isActive) {
+        addMessage("Rin-san", slot.msg, "rin", wakeClockLabel(slot.t), null, true, rinId, mood, willSpeak, willSticker);
+    }
+    chat.messages.push({
+        id: rinId,
+        name: "Rin-san",
+        text: slot.msg,
+        mood: mood,
+        type: "rin",
+        voice: willSpeak,
+        sticker: willSticker,
+        time: wakeClockLabel(slot.t)
+    });
+    chat.messages = chat.messages.slice(-50);
+    chat.updated = Date.now();
+    if (isActive) {
+        history.push({ role: "assistant", content: slot.msg });
+        if (willSpeak) speakRin(slot.msg, rinId);
+    }
+}
+
+async function wakeUpTick(force) {
+    if (wakeUpBusyN > 0) return;
+    if (sending && !force) return;
+    let seq = loadWakeUp();
+    if (!seq) return;
+    wakeUpBusyN++;
+    try {
+        let now = Date.now();
+        let chat = store.chats.find(function (c) { return c.id === seq.chatId; });
+        if (!chat) { saveWakeUp(null); return; }
+        if (seq.acked) {
+            if (now > seq.endTime) saveWakeUp(null);
+            return;
+        }
+        // Segarkan daftar pengingat: batal-dari-Pengaturan (sebelum jam
+        // bangun) + self-heal slot masa depan yang hilang.
+        let fresh = await fetchWakeUpReminderList();
+        if (fresh) {
+            remindersCache = fresh;
+            remindersReady = true;
+            renderReminders();
+            if (now < seq.wakeTime) {
+                let rids = seq.slots.map(function (s) { return s.rid; }).filter(Boolean);
+                let present = fresh.filter(function (r) { return rids.indexOf(r.id) !== -1 && r.active !== false; });
+                if (rids.length && present.length === 0) { saveWakeUp(null); return; }
+            }
+            let healed = false;
+            for (let s of seq.slots) {
+                if (s.t > now + 60000 && (!s.rid || !fresh.some(function (r) { return r.id === s.rid; }))) {
+                    s.rid = await postWakeUpReminder(s);
+                    healed = true;
+                }
+            }
+            if (healed) { saveWakeUp(seq); markWakeUpShown(seq); }
+        }
+        now = Date.now();
+        let changed = false;
+        seq.slots.forEach(function (s, i) {
+            if (s.t <= now && !s.injected) {
+                injectWakeUpSlot(chat, seq, s, i, now);
+                s.injected = true;
+                changed = true;
+            }
+        });
+        if (changed) { saveWakeUp(seq); saveStore(); renderList(); }
+        if (now > seq.endTime && !seq.sulkPending && !seq.sulkUntil) {
+            seq.sulkPending = true;
+            saveWakeUp(seq);
+        }
+    } finally {
+        wakeUpBusyN--;
+    }
+}
+
+function pushCannedHistory(text, image, reply) {
+    let entry = { role: "user", content: text };
+    if (image) entry.image = { data: image.base64, mime: image.mime };
+    history.push(entry);
+    history.push({ role: "assistant", content: reply });
+}
+
+function injectRinCanned(chat, text, mood) {
+    let rinId = newId();
+    let willSticker = shouldSticker();
+    let row = addMessage("Rin-san", text, "rin", null, null, true, rinId, mood, false, willSticker);
+    chat.messages.push({
+        id: rinId,
+        name: "Rin-san",
+        text: text,
+        mood: mood,
+        type: "rin",
+        voice: false,
+        sticker: willSticker,
+        time: row.querySelector(".message-time").textContent
+    });
+    chat.messages = chat.messages.slice(-50);
+    chat.updated = Date.now();
+    history.push({ role: "assistant", content: text });
+    saveStore();
+    renderList();
+}
+
+function wakeConfirmText(req, seq, sulky) {
+    let T = wakeJamLabel(req.wakeTime);
+    let E = wakeJamLabel(req.wakeTime + WAKEUP_SPAN_MS);
+    let day = req.tomorrow ? "besok" : "nanti";
+    let text = sulky
+        ? "Hmph. " + day + " jam " + T + " aku bangunin. Jangan telat lagi!"
+        : "Siap, dek! " + day + " jam " + T + " aku bangunin ya. Kalau gak bangun, aku bangunin terus tiap 5 menit sampai jam " + E + ". Awas aja!";
+    if (seq && seq.slots.every(function (s) { return !s.rid; })) {
+        text += " Tapi pengingatnya lagi gak terhubung, jadi cuma bunyi kalau aplikasinya kebuka ya.";
+    }
+    return text;
+}
+
+function wakeSulkOpener(seq) {
+    return "Baru bangun?! Aku udah bangunin kamu dari jam " + wakeJamLabel(seq.wakeTime) +
+        " sampai jam " + wakeJamLabel(seq.endTime) + ", gak ada yang dibales! Hmph, aku ngambek. Gak mau ngobrol!";
+}
+
+// Setelah 10 menit ngambek: Rin ngobrol lagi tapi kesel — ngomel capek
+// bangunin. Mood "kesal" diteruskan ke balasan Gemini berikutnya,
+// jadi nada keselnya lanjut sampai mood-nya bergeser sendiri.
+function wakeKeselReply(seq) {
+    return "Hmph! Capek tau bangunin kamu! Udah aku bangunin dari jam " + wakeJamLabel(seq.wakeTime) +
+        " sampai jam " + wakeJamLabel(seq.endTime) + ", gak bangun-bangun juga!";
+}
+
+async function handleWakeUpOnSend(chat, text, image) {
+    try {
+        let now = Date.now();
+        let seq = loadWakeUp();
+        let sulking = !!(seq && seq.sulkUntil && now < seq.sulkUntil);
+        // 1) perintah batal
+        if (parseWakeUpCancel(text)) {
+            if (seq) {
+                await deleteWakeUpReminders(seq, false);
+                saveWakeUp(null);
+                let reply = sulking ? WAKE_CANCEL_SULK_REPLY : WAKE_CANCEL_REPLY;
+                pushCannedHistory(text, image, reply);
+                return { canned: reply };
+            }
+            pushCannedHistory(text, image, WAKE_CANCEL_NONE_REPLY);
+            return { canned: WAKE_CANCEL_NONE_REPLY };
+        }
+        // 2) perintah bangunin (menggantikan jadwal lama)
+        let req = parseWakeUpRequest(text);
+        if (req) {
+            let nseq = await createWakeUpSequence(chat.id, req.wakeTime);
+            chat.mood = sulking ? "ngambek" : "senang";
+            let reply = wakeConfirmText(req, nseq, sulking);
+            pushCannedHistory(text, image, reply);
+            return { canned: reply };
+        }
+        if (!seq || seq.acked) return null;
+        // 3) suntik slot yang jatuh tempo (konteks balasan), lalu nilai
+        await wakeUpTick(true);
+        seq = loadWakeUp();
+        if (!seq || seq.acked) return null;
+        now = Date.now();
+        // 4) ack: user balas di jendela bangun
+        if (now >= seq.wakeTime && now <= seq.endTime) {
+            seq.acked = true;
+            saveWakeUp(seq);
+            deleteWakeUpReminders(seq, true);
+            return { ack: true };
+        }
+        // 5) lewat jendela tanpa balasan: ngambek
+        if (now > seq.endTime) {
+            if (!seq.sulkUntil) {
+                seq.sulkUntil = now + WAKEUP_SULK_MS;
+                seq.sulkPending = false;
+                saveWakeUp(seq);
+                chat.mood = "ngambek";
+                let opener = wakeSulkOpener(seq);
+                pushCannedHistory(text, image, opener);
+                return { canned: opener };
+            }
+            if (now < seq.sulkUntil) {
+                chat.mood = "ngambek";
+                let brush = WAKE_SULK_BRUSH[Math.floor(Math.random() * WAKE_SULK_BRUSH.length)];
+                pushCannedHistory(text, image, brush);
+                return { canned: brush };
+            }
+            // ngambek selesai: Rin ngobrol lagi tapi kesel (mood kesal
+            // diteruskan ke balasan normal berikutnya)
+            chat.mood = "kesal";
+            injectRinCanned(chat, wakeKeselReply(seq), "kesal");
+            saveWakeUp(null);
+            return { forgive: true };
+        }
+        return null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function initWakeUp() {
+    wakeUpTick();
+    if (typeof setInterval !== "undefined") {
+        wakeTimer = setInterval(function () { wakeUpTick(); }, 30000);
+    }
+}
+
 
 /* =================================================================
    12b. Adegan (v2.4) — chat khusus per adegan, dipilih dari Settings
@@ -3327,6 +3741,7 @@ loadVoiceSpeed(); // v2.9.1
 loadVoiceStability(); // v2.9.2
 loadMoodVoice(); // v2.9.3
 initReminders(); // v2.45
+initWakeUp(); // v2.47
 renderVoiceToggle(); // v2
 renderStickerToggle(); // v2.46
 if (typeof speechSynthesis !== "undefined" && speechSynthesis.addEventListener) {

@@ -1839,7 +1839,7 @@ function initReminders() {
     }
 }
 /* =================================================================
-   12c. Bangunin + Ngambek (v2.47)
+   12c. Bangunin + Ngambek (v2.47, perbaikan balapan v2.47.1)
    Chat "Rin, besok bangunin aku jam 6:00" memasang jadwal bangun:
    13 slot tiap 5 menit dari jam bangun sampai +60 menit. Tiap slot
    = pengingat "sekali" di Worker rin-reminders (notifikasi ntfy
@@ -1856,6 +1856,8 @@ function initReminders() {
    ================================================================ */
 
 const WAKEUP_KEY = "rinWakeUp";
+const WAKEUP_DEAD_KEY = "rinWakeUpDead"; // v2.47.1: rid yang harus tetap terhapus
+const WAKEUP_DEAD_TTL_MS = 2 * 60 * 60 * 1000;
 const WAKEUP_INTERVAL_MS = 5 * 60 * 1000;
 const WAKEUP_SPAN_MS = 60 * 60 * 1000;
 const WAKEUP_SULK_MS = 10 * 60 * 1000;
@@ -1884,6 +1886,46 @@ function saveWakeUp(seq) {
         if (seq) localStorage.setItem(WAKEUP_KEY, JSON.stringify(seq));
         else localStorage.removeItem(WAKEUP_KEY);
     } catch (e) {}
+}
+// v2.47.1: cron Worker bisa menghidupkan lagi pengingat yang baru
+// dihapus (baca blob di awal menit -> kirim ntfy -> simpan blob lama
+// menimpa hasil hapus). Rid yang sudah diputuskan mati dicatat 2 jam;
+// wakeUpTick menghapus lagi rid mati yang muncul di daftar Worker,
+// jadi pengingat sisa terhapus sebelum slot 5 menit berikutnya bunyi.
+function loadWakeDead() {
+    try {
+        let a = JSON.parse(localStorage.getItem(WAKEUP_DEAD_KEY));
+        return Array.isArray(a) ? a.filter(function (d) { return d && d.rid; }) : [];
+    } catch (e) { return []; }
+}
+function saveWakeDead(a) {
+    try {
+        if (a && a.length) localStorage.setItem(WAKEUP_DEAD_KEY, JSON.stringify(a));
+        else localStorage.removeItem(WAKEUP_DEAD_KEY);
+    } catch (e) {}
+}
+function markWakeDead(rids) {
+    let now = Date.now();
+    let dead = loadWakeDead().filter(function (d) { return now - d.at < WAKEUP_DEAD_TTL_MS; });
+    (rids || []).forEach(function (rid) {
+        if (rid && !dead.some(function (d) { return d.rid === rid; })) dead.push({ rid: rid, at: now });
+    });
+    saveWakeDead(dead);
+}
+async function purgeWakeDead(list) {
+    let dead = loadWakeDead();
+    if (!dead.length) return;
+    let now = Date.now();
+    let keep = [];
+    for (let d of dead) {
+        if (now - d.at >= WAKEUP_DEAD_TTL_MS) continue;
+        keep.push(d);
+        if (list && list.some(function (r) { return r.id === d.rid; })) {
+            try { await remindersApi("/reminders?id=" + encodeURIComponent(d.rid), { method: "DELETE" }); } catch (e) {}
+            await wakeSleep(200);
+        }
+    }
+    saveWakeDead(keep);
 }
 function wakeClockLabel(ts) {
     return new Date(ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -1978,17 +2020,27 @@ async function deleteWakeUpReminders(seq, onlyFuture) {
     try {
     let now = Date.now();
     let targets = seq.slots.filter(function (s) { return s.rid && (!onlyFuture || s.t > now); });
+    if (!targets.length) return;
+    // Catat dulu sebelum hapus: kalau aplikasi ketutup di tengah,
+    // tick berikutnya tetap membersihkan rid ini.
+    markWakeDead(targets.map(function (s) { return s.rid; }));
     for (let s of targets) {
         try { await remindersApi("/reminders?id=" + encodeURIComponent(s.rid), { method: "DELETE" }); } catch (e) {}
         await wakeSleep(200);
     }
-    if (!targets.length) return;
-    let list = await fetchWakeUpReminderList();
-    if (!list) return;
-    let left = targets.filter(function (s) { return list.some(function (r) { return r.id === s.rid; }); });
-    for (let s of left) {
-        try { await remindersApi("/reminders?id=" + encodeURIComponent(s.rid), { method: "DELETE" }); } catch (e) {}
-        await wakeSleep(200);
+    // Verifikasi berputar: cron Worker yang sedang jalan bisa
+    // menghidupkan lagi rid ini sesaat setelah DELETE, dan bacaan KV
+    // bisa basi sebentar. Cek -> hapus sisa -> tunggu -> cek lagi.
+    for (let round = 0; round < 3; round++) {
+        let list = await fetchWakeUpReminderList();
+        if (!list) return;
+        let left = targets.filter(function (s) { return list.some(function (r) { return r.id === s.rid; }); });
+        if (!left.length && round > 0) return;
+        for (let s of left) {
+            try { await remindersApi("/reminders?id=" + encodeURIComponent(s.rid), { method: "DELETE" }); } catch (e) {}
+            await wakeSleep(200);
+        }
+        if (round < 2) await wakeSleep(1500);
     }
     } finally {
         wakeUpBusyN--;
@@ -2016,6 +2068,9 @@ async function createWakeUpSequence(chatId, wakeTime) {
     if (list) {
         for (let s of slots) {
             if (!s.rid || !list.some(function (r) { return r.id === s.rid; })) {
+                // POST lama mungkin sebenarnya mendarat (GET basi):
+                // tandai rid lama mati supaya duplikatnya dibersihkan.
+                if (s.rid) markWakeDead([s.rid]);
                 s.rid = await postWakeUpReminder(s);
                 await wakeSleep(250);
             }
@@ -2063,13 +2118,36 @@ async function wakeUpTick(force) {
     if (wakeUpBusyN > 0) return;
     if (sending && !force) return;
     let seq = loadWakeUp();
-    if (!seq) return;
+    if (!seq && !loadWakeDead().length) return;
     wakeUpBusyN++;
     try {
         let now = Date.now();
+        if (!seq) {
+            // Jadwal sudah batal/selesai tapi masih ada rid mati:
+            // bersihkan pengingat yang hidup lagi karena balapan cron.
+            let list = await fetchWakeUpReminderList();
+            if (list) await purgeWakeDead(list);
+            return;
+        }
         let chat = store.chats.find(function (c) { return c.id === seq.chatId; });
-        if (!chat) { saveWakeUp(null); return; }
+        if (!chat) {
+            markWakeDead(seq.slots.map(function (s) { return s.rid; }));
+            saveWakeUp(null);
+            let list = await fetchWakeUpReminderList();
+            if (list) await purgeWakeDead(list);
+            return;
+        }
         if (seq.acked) {
+            // Sudah dibalas: jangan suntik apa pun, tapi terus
+            // bersihkan pengingat sisa yang hidup lagi (balapan cron
+            // Worker) sampai jendela bangun lewat.
+            let list = await fetchWakeUpReminderList();
+            if (list) {
+                remindersCache = list;
+                remindersReady = true;
+                renderReminders();
+                await purgeWakeDead(list);
+            }
             if (now > seq.endTime) saveWakeUp(null);
             return;
         }
@@ -2088,11 +2166,13 @@ async function wakeUpTick(force) {
             let healed = false;
             for (let s of seq.slots) {
                 if (s.t > now + 60000 && (!s.rid || !fresh.some(function (r) { return r.id === s.rid; }))) {
+                    if (s.rid) markWakeDead([s.rid]);
                     s.rid = await postWakeUpReminder(s);
                     healed = true;
                 }
             }
             if (healed) { saveWakeUp(seq); markWakeUpShown(seq); }
+            await purgeWakeDead(fresh);
         }
         now = Date.now();
         let changed = false;
@@ -2203,7 +2283,10 @@ async function handleWakeUpOnSend(chat, text, image) {
         if (now >= seq.wakeTime && now <= seq.endTime) {
             seq.acked = true;
             saveWakeUp(seq);
-            deleteWakeUpReminders(seq, true);
+            // Hapus semua rid, bukan cuma masa depan: slot yang sudah
+            // lewat tapi gagal kirim ntfy masih disimpan Worker dalam
+            // jendela grace 5 menit dan bisa bunyi setelah ack.
+            deleteWakeUpReminders(seq, false);
             return { ack: true };
         }
         // 5) lewat jendela tanpa balasan: ngambek

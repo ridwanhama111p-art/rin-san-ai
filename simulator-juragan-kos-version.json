@@ -1,7 +1,7 @@
 {
-  "version": 39,
-  "versionCode": 39,
-  "versionName": "v39",
-  "changelog": "Grafik semi realistis, awan hidup mengikuti cuaca, kamera prolog lebih halus, karakter berekspresi saat dialog, teks dialog bertahap. Bangunan lingkungan tidak lagi menabrak lahan kos.",
+  "version": 40,
+  "versionCode": 40,
+  "versionName": "v40",
+  "changelog": "Detail visual naik jauh: tekstur lebih tajam ada retakan, lumut, noda karat. Fasad, interior, halaman, kendaraan, dan pakaian NPC lebih rinci.",
   "url": "https://www.mediafire.com/file/4flyhpxdorrgczj/Simulator-Juragan-Kos.apk/file"
 }

@@ -1,7 +1,7 @@
 {
-  "version": 41,
-  "versionCode": 41,
-  "versionName": "v41",
-  "changelog": "Karakter dibangun ulang: bentuk manusia halus kayak referensi, bukan geometri ditempel. Kepala oval, torso meruncing, lengan dan kaki natural.",
+  "version": 42,
+  "versionCode": 42,
+  "versionName": "v42",
+  "changelog": "Bola sendi di tangan dan kaki NPC hilang, sambungan menyatu mulus. Tangan pemain jadi tangan karakter juga.",
   "url": "https://www.mediafire.com/file/4flyhpxdorrgczj/Simulator-Juragan-Kos.apk/file"
 }

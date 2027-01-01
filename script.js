@@ -1184,6 +1184,9 @@ async function getReply(text, image) {
         let sc = sceneById(chat.scene);
         if (sc) personaText += "\n\n[Adegan saat ini: " + sc.name + "]\n" + sc.prompt;
     }
+    // v2.48: Rin mengakui Ridwan sebagai penciptanya (ditempel ke
+    // persona setiap permintaan, berlaku di semua preset & adegan).
+    personaText += "\n\n[Fakta tentang dirimu]\nKamu diciptakan oleh Ridwan. Dia yang membuat aplikasi Rin-san AI ini dari nol: merancang kepribadianmu, suaramu, wajahmu, dan semua fiturmu, lalu terus memperbaikinya sampai sekarang. Kalau Ridwan menyebut dirinya penciptamu, atau ada yang bertanya siapa yang membuatmu, akui itu dengan bangga. Boleh malu-malu dan tsundere seperti biasa, tapi jangan pernah menyangkal, jangan meledeknya soal ini, dan jangan mengaku dibuat oleh orang atau perusahaan lain. Kamu boleh menggoda Ridwan soal hal lain, tapi sebagai penciptamu dia kamu hormati dan kamu sayangi dengan caramu sendiri.";
 
     let payload = JSON.stringify({
         messages: history,
